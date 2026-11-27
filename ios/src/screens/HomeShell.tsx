@@ -1,21 +1,20 @@
-// The home screen (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」): a dock with two tabs. 会话: a card
-// per paired Mac across the top, and under it the chosen Mac's terminals, grouped by what they need from
-// you; ✎ opens a new terminal there. 设置: SettingsTab.
+// The home screen (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」): a dock with two tabs. Sessions: a card
+// per paired Mac across the top, and under it the chosen Mac's terminals under its workspaces, in the Mac's
+// order; ✎ on a workspace opens a new terminal in it. Settings: SettingsTab.
 import { computed, effect, lifecycle, safeArea, Scroll, signal, Text, View } from "nsh";
 import { NavPage } from "nsh/base";
 import {
   consumePendingNotificationTap, desktops, list, lists, macStatuses, paired, problem, refresh, refreshNotifyStatus,
   rpc, status, switchDesktop, type Space,
 } from "../conn";
-import { emptyText, inbox, macIcon, needsCount, shortName, type InboxRow, spaceName } from "../inbox";
-import { BottomSheet, fitDetent, GlassCapsule, GlassCircle, tapHaptic } from "../ui/controls";
-import { DockTab, MacCard, SessionRow, SpaceAvatar } from "../ui/home";
-import { EDGE, ListGroup, ListRow, PageTitle } from "../ui/list";
+import { emptyText, macIcon, needsCount, shortName, type InboxRow, workspaces } from "../inbox";
+import { GlassCapsule, tapHaptic } from "../ui/controls";
+import { DockTab, MacCard, SessionRow } from "../ui/home";
+import { EDGE, ListGroup, PageTitle } from "../ui/list";
 import { type AppearancePref, SettingsTab } from "./SettingsScreen";
 import { Laptop, MessageSquare, Monitor, Settings, SquarePen } from "lucide";
+import { IconButton } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Icon } from "@/lib/ui/icons";
-import { density } from "@/lib/ui/surface";
 import { colors, font } from "@/lib/ui/theme";
 
 const MAC_ICON = { laptop: Laptop, desktop: Monitor };
@@ -26,7 +25,6 @@ export function HomeShell(props: {
   onChangeAppearance: (next: AppearancePref) => void;
 }) {
   const tab = signal<"sessions" | "settings">("sessions");
-  const newTermOpen = signal<boolean>(false);
   const creating = signal<boolean>(false);
 
   async function checkNotificationTap() {
@@ -46,7 +44,7 @@ export function HomeShell(props: {
   });
   checkNotificationTap();
 
-  const view = computed(() => inbox(list()));
+  const view = computed(() => workspaces(list()));
 
   /**
    * A card per paired Mac: the chosen one's state from the active link, the others' from their background
@@ -69,12 +67,6 @@ export function HomeShell(props: {
     };
   }).sort((a, b) => a.name.localeCompare(b.name)));
 
-  /** The workspaces a new terminal can go in. */
-  const newTermSpaces = computed(() => {
-    const byAddr = new Map(list().terminals.map((t) => [t.address, t]));
-    return list().layout.map((sp) => ({ space: sp, name: spaceName(sp, byAddr) }));
-  });
-
   function openRow(row: InboxRow) {
     tapHaptic();
     props.onOpenTerm(row.term.address, "row");
@@ -89,7 +81,6 @@ export function HomeShell(props: {
     if (creating()) return;
     creating.set(true);
     tapHaptic();
-    newTermOpen.set(false);
     try {
       const { address } = (await rpc("term.new", { space: sp.id }, 15_000)) as { address: string };
       await refresh();
@@ -108,17 +99,6 @@ export function HomeShell(props: {
       <View class="relative flex-1 bg-background pt-[env(safe-area-inset-top)]">
         <If when={tab() === "sessions"}>
           <View class="flex-1">
-            <View class="flex-row items-center justify-end pt-2 pr-4 pl-5">
-              <GlassCircle
-                onPress={() => { tapHaptic(); newTermOpen.set(true); }}
-                size={44}
-                accessibilityLabel="New terminal"
-                testID="new-term"
-              >
-                <Icon icon={SquarePen} size={20} tint={colors.foreground} />
-              </GlassCircle>
-            </View>
-
             <Scroll class="flex-1" contentStyle={{ paddingBottom: safeArea().bottom + 104 }}>
               <PageTitle>Sessions</PageTitle>
 
@@ -147,18 +127,31 @@ export function HomeShell(props: {
 
               {view().length ? (
                 view().map((g) => (
-                  <ListGroup title={g.title} count={g.rows.length}>
+                  <ListGroup
+                    title={g.title}
+                    action={
+                      g.space ? (
+                        <IconButton
+                          variant="ghost"
+                          size="xs"
+                          icon={SquarePen}
+                          disabled={creating()}
+                          onPress={() => createTerminalIn(g.space!)}
+                          accessibilityLabel={`New terminal in ${g.title}`}
+                          testID={`add-${g.space.id}`}
+                        />
+                      ) : undefined
+                    }
+                  >
                     {g.rows.map((row, i) => (
                       <SessionRow
                         first={i === 0}
-                        avatar={row.spaceTitle}
                         title={row.title}
                         note={row.note}
                         noteTone={row.badge?.tone ?? "muted"}
-                        where={row.where}
                         term={row.term}
                         badge={row.badge}
-                        mark={g.id === "done" ? "unread" : g.id === "working" ? "working" : null}
+                        mark={row.term.state === "done" ? "unread" : row.term.state === "working" ? "working" : null}
                         time={row.time}
                         onPress={() => openRow(row)}
                         testID={`row-${row.term.address}`}
@@ -200,24 +193,6 @@ export function HomeShell(props: {
           </GlassCapsule>
         </View>
 
-        <BottomSheet
-          open={newTermOpen()}
-          onClose={() => newTermOpen.set(false)}
-          title="New terminal"
-          detents={fitDetent(newTermSpaces().length, 50)}
-        >
-          <Scroll class="flex-1" contentStyle={{ paddingHorizontal: density.pad + 4, paddingBottom: 32 }}>
-            {newTermSpaces().map((s, i) => (
-              <ListRow
-                first={i === 0}
-                leading={<SpaceAvatar name={s.name} side={32} />}
-                label={s.name}
-                onPress={() => createTerminalIn(s.space)}
-                testID={`add-${s.space.id}`}
-              />
-            ))}
-          </Scroll>
-        </BottomSheet>
       </View>
     </NavPage>
   );

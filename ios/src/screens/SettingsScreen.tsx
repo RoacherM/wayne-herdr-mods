@@ -1,15 +1,14 @@
 // The Settings tab of the home dock (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」): which Mac, pairing and
 // removing Macs, notifications, appearance. Rows are list.tsx's, on shadcn-nsh's parts.
 import { computed, safeArea, Scroll, signal, View } from "nsh";
-import type { JSX } from "nsh/types";
-import { AlertDialog, Button, Input } from "nsh/base";
-import { Bell, BellRing, Check, Globe, Laptop, Monitor, ScanLine, Search, SlidersHorizontal, SunMoon, Trash } from "lucide";
+import { AlertDialog } from "nsh/base";
+import { Bell, BellRing, Check, Globe, Laptop, Monitor, ScanLine, SunMoon, Trash } from "lucide";
 import {
   addingMac, connVia, desktops, disableNotifications, enableNotifications, forget, info, macStatuses,
   notifyEnabled, notifyPermission, paired, refreshNotifyStatus, sendTestNotification, status, switchDesktop,
   type Saved,
 } from "../conn";
-import { BottomSheet, fitDetent, GlassCapsule, STATUS_TEXT, tapHaptic } from "../ui/controls";
+import { BottomSheet, fitDetent, STATUS_TEXT, tapHaptic } from "../ui/controls";
 import { ListGroup, ListRow, PageTitle, RowIcon, SwitchRow, ValueRow } from "../ui/list";
 import { Icon } from "@/lib/ui/icons";
 import { density } from "@/lib/ui/surface";
@@ -27,8 +26,6 @@ export function SettingsTab(props: {
   appearance: () => AppearancePref;
   onChangeAppearance: (next: AppearancePref) => void;
 }) {
-  const setSearchOpen = signal<boolean>(false);
-  const setQuery = signal<string>("");
   const picker = signal<null | "macs" | "appearance">(null);
   const testResult = signal<string>("");
   refreshNotifyStatus();
@@ -73,187 +70,82 @@ export function SettingsTab(props: {
     }
   }
 
-  function matchSetting(keywords: string) {
-    const q = setQuery().trim().toLowerCase();
-    return !q || keywords.toLowerCase().includes(q);
-  }
-
-  /** A row of a group: the words a search matches, and the row, told whether it is the group's first. */
-  type Setting = { keys: string; row: (first: boolean) => JSX.Element };
-
-  /** The groups, each with the rows the search leaves; a group with none left is not drawn. */
-  const groups = computed(() => {
-    const all: { title?: string; rows: Setting[] }[] = [
-      {
-        title: "Connection",
-        rows: [
-          {
-            keys: "current mac computer",
-            row: (first) => (
-              <ListRow
-                first={first}
-                leading={<RowIcon icon={Laptop} />}
-                label="Current Mac"
-                value={macName()}
-                chevron
-                onPress={() => { tapHaptic(); picker.set("macs"); }}
-              />
-            ),
-          },
-          {
-            keys: "paired macs computers",
-            row: (first) => (
-              <ListRow
-                first={first}
-                leading={<RowIcon icon={Monitor} />}
-                label="Paired Macs"
-                value={String(desktops().length)}
-                chevron
-                onPress={() => { tapHaptic(); picker.set("macs"); }}
-              />
-            ),
-          },
-          {
-            keys: "notifications push alerts",
-            row: (first) => (
-              <SwitchRow
-                first={first}
-                leading={<RowIcon icon={Bell} />}
-                label="Notifications"
-                checked={pushOn()}
-                onChange={toggleNotify}
-                testID="toggle-notify"
-              />
-            ),
-          },
-        ],
-      },
-      {
-        rows: [
-          {
-            keys: "appearance dark light theme",
-            row: (first) => (
-              <ListRow
-                first={first}
-                leading={<RowIcon icon={SunMoon} />}
-                label="Appearance"
-                value={APPEARANCE_LABEL[props.appearance()]}
-                chevron
-                onPress={() => { tapHaptic(); picker.set("appearance"); }}
-                testID="settings-appearance"
-              />
-            ),
-          },
-          {
-            keys: "connected via relay direct lan network",
-            row: (first) => (
-              <ValueRow
-                first={first}
-                leading={<RowIcon icon={Globe} />}
-                label="Connected via"
-                value={connVia() === "direct" ? "Local network" : (paired()?.relay ?? "Relay").replace(/^https?:\/\//, "")}
-              />
-            ),
-          },
-          {
-            keys: "send test notification",
-            row: (first) => (
-              <ListRow
-                first={first}
-                leading={<RowIcon icon={BellRing} />}
-                label="Send test notification"
-                value={testResult()}
-                onPress={runTestNotify}
-                testID="test-notify"
-              />
-            ),
-          },
-        ],
-      },
-      {
-        title: "Devices",
-        rows: [
-          {
-            keys: "pair new mac scan qr",
-            row: (first) => (
-              <ListRow
-                first={first}
-                leading={<RowIcon icon={ScanLine} tone="brand" />}
-                label="Pair a Mac"
-                tone="brand"
-                onPress={() => { tapHaptic(); addingMac.set(true); }}
-                testID="add-mac"
-              />
-            ),
-          },
-          {
-            keys: "remove forget unpair mac",
-            row: (first) => (
-              <ListRow
-                first={first}
-                leading={<RowIcon icon={Trash} tone="danger" />}
-                label="Remove this Mac"
-                tone="danger"
-                onPress={() => confirmForget()}
-                testID="forget-mac"
-              />
-            ),
-          },
-        ],
-      },
-    ];
-    return all
-      .map((g) => ({ title: g.title, rows: g.rows.filter((r) => matchSetting(r.keys)) }))
-      .filter((g) => g.rows.length);
-  });
-
   return (
     <View class="relative flex-1">
-      <View class="flex-row items-center justify-end pt-2 pr-4 pb-1 pl-3.5">
-        <GlassCapsule class="h-[42px] gap-0.5 px-1">
-          <Button
-            onPress={() => { tapHaptic(); picker.set("appearance"); }}
-            class="h-9 w-10 items-center justify-center rounded-full active:bg-secondary"
-            accessibilityLabel="Appearance"
-          >
-            <Icon icon={SlidersHorizontal} size={19} tint={colors.foreground} />
-          </Button>
-          <Button
-            onPress={() => {
-              tapHaptic();
-              const next = !setSearchOpen();
-              setSearchOpen.set(next);
-              if (!next) setQuery.set("");
-            }}
-            class="h-9 w-10 items-center justify-center rounded-full active:bg-secondary"
-            accessibilityLabel="Search settings"
-          >
-            <Icon icon={Search} size={19} tint={colors.foreground} />
-          </Button>
-        </GlassCapsule>
-      </View>
-      <PageTitle>Settings</PageTitle>
-
-      <If when={setSearchOpen()}>
-        <View class="px-4 pt-3">
-          <GlassCapsule class="h-11 gap-2.5 px-3.5">
-            <Icon icon={Search} size={17} tint={colors.mutedForeground} />
-            <Input
-              value={setQuery()}
-              onChange={(e) => setQuery.set(e.value)}
-              placeholder="Search settings"
-              autoCapitalize="none"
-              autoCorrect={false}
-              class="flex-1 text-[16px] text-foreground"
-            />
-          </GlassCapsule>
-        </View>
-      </If>
-
       <Scroll class="flex-1" contentStyle={{ paddingBottom: safeArea().bottom + 108 }}>
-        {groups().map((g) => (
-          <ListGroup title={g.title}>{g.rows.map((r, i) => r.row(i === 0))}</ListGroup>
-        ))}
+        <PageTitle>Settings</PageTitle>
+
+        <ListGroup title="Connection">
+          <ListRow
+            first
+            leading={<RowIcon icon={Laptop} />}
+            label="Current Mac"
+            value={macName()}
+            chevron
+            onPress={() => { tapHaptic(); picker.set("macs"); }}
+          />
+          <ListRow
+            first={false}
+            leading={<RowIcon icon={Monitor} />}
+            label="Paired Macs"
+            value={String(desktops().length)}
+            chevron
+            onPress={() => { tapHaptic(); picker.set("macs"); }}
+          />
+          <SwitchRow
+            first={false}
+            leading={<RowIcon icon={Bell} />}
+            label="Notifications"
+            checked={pushOn()}
+            onChange={toggleNotify}
+            testID="toggle-notify"
+          />
+        </ListGroup>
+
+        <ListGroup>
+          <ListRow
+            first
+            leading={<RowIcon icon={SunMoon} />}
+            label="Appearance"
+            value={APPEARANCE_LABEL[props.appearance()]}
+            chevron
+            onPress={() => { tapHaptic(); picker.set("appearance"); }}
+            testID="settings-appearance"
+          />
+          <ValueRow
+            first={false}
+            leading={<RowIcon icon={Globe} />}
+            label="Connected via"
+            value={connVia() === "direct" ? "Local network" : (paired()?.relay ?? "Relay").replace(/^https?:\/\//, "")}
+          />
+          <ListRow
+            first={false}
+            leading={<RowIcon icon={BellRing} />}
+            label="Send test notification"
+            value={testResult()}
+            onPress={runTestNotify}
+            testID="test-notify"
+          />
+        </ListGroup>
+
+        <ListGroup title="Devices">
+          <ListRow
+            first
+            leading={<RowIcon icon={ScanLine} tone="brand" />}
+            label="Pair a Mac"
+            tone="brand"
+            onPress={() => { tapHaptic(); addingMac.set(true); }}
+            testID="add-mac"
+          />
+          <ListRow
+            first={false}
+            leading={<RowIcon icon={Trash} tone="danger" />}
+            label="Remove this Mac"
+            tone="danger"
+            onPress={() => confirmForget()}
+            testID="forget-mac"
+          />
+        </ListGroup>
       </Scroll>
 
       <BottomSheet

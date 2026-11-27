@@ -1,5 +1,5 @@
-// The home inbox (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」): the current Mac's terminals,
-// grouped by what they need from you. Pure (no nsh), so test/inbox.test.mjs runs it in Node.
+// The home list (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」): the chosen Mac's terminals, grouped by
+// its workspaces in the Mac's own order. Pure (no nsh), so test/inbox.test.mjs runs it in Node.
 import type { List, Space, Terminal } from "./conn";
 
 export const KIND_TEXT: Record<string, string> = {
@@ -32,19 +32,11 @@ export function spaceName(space: Space, byAddr: Map<string, Terminal>) {
   return base(space.folder) || "Workspace";
 }
 
-export type Group = "needs" | "done" | "working" | "idle";
-export const GROUPS: { id: Group; title: string }[] = [
-  { id: "needs", title: "Needs you" },
-  { id: "done", title: "Done" },
-  { id: "working", title: "Working" },
-  { id: "idle", title: "Idle" },
-];
-export const groupOf = (t: Terminal): Group =>
-  t.state === "blocked" || t.state === "error" ? "needs" : t.state === "done" ? "done" : t.state === "working" ? "working" : "idle";
+/** Whether a terminal waits on you: a question, a permission, an error. */
+const needsYou = (t: Terminal) => t.state === "blocked" || t.state === "error";
 
 export type InboxRow = {
   term: Terminal;
-  spaceTitle: string;
   title: string;
   note: string;
   where: string;
@@ -52,16 +44,8 @@ export type InboxRow = {
   time: string;
 };
 
-/** Each terminal's workspace name, from the Mac's layout. */
-function spaceTitles(list: List): Map<string, string> {
-  const byAddr = new Map(list.terminals.map((t) => [t.address, t]));
-  const spaceOf = new Map<string, string>();
-  for (const sp of list.layout) {
-    const name = spaceName(sp, byAddr);
-    for (const tb of sp.tabs) for (const addr of tb.terminals) spaceOf.set(addr, name);
-  }
-  return spaceOf;
-}
+/** A workspace of the Mac and its terminals; `space` is null for the ones the Mac's layout does not place. */
+export type WorkspaceGroup = { id: string; space: Space | null; title: string; rows: InboxRow[] };
 
 /** What a terminal waits for, in words (not only a color). */
 function badgeOf(t: Terminal): InboxRow["badge"] {
@@ -70,21 +54,16 @@ function badgeOf(t: Terminal): InboxRow["badge"] {
   return null;
 }
 
-/** The row's title: workspace, and the folder when it differs. */
-const titleOf = (spaceTitle: string, cwdBase: string, where: string) =>
-  cwdBase && cwdBase !== spaceTitle ? `${spaceTitle} · ${cwdBase}` : spaceTitle || where;
-
 /** What the agent last said, unless it is idle again. */
 const noteOf = (t: Terminal) => (t.msg && (t.state ?? "idle") !== "idle" ? t.msg : "");
 
-function rowOf(t: Terminal, spaceOf: Map<string, string>, now: number): InboxRow {
+/** A row under its workspace: the program, and the folder when it is not the workspace's own. */
+function rowOf(t: Terminal, spaceTitle: string, now: number): InboxRow {
   const cwdBase = base(t.cwd);
-  const spaceTitle = spaceOf.get(t.address) ?? (cwdBase || t.address);
   const where = t.app || t.program || "shell";
   return {
     term: t,
-    spaceTitle,
-    title: titleOf(spaceTitle, cwdBase, where),
+    title: cwdBase && cwdBase !== spaceTitle ? `${where} · ${cwdBase}` : where,
     note: noteOf(t),
     where,
     badge: badgeOf(t),
@@ -92,19 +71,24 @@ function rowOf(t: Terminal, spaceOf: Map<string, string>, now: number): InboxRow
   };
 }
 
-/** The terminals by group (newest change first within a group, empty groups left out). */
-export function inbox(list: List, now = Date.now()) {
-  const spaceOf = spaceTitles(list);
-  const by = new Map<Group, InboxRow[]>();
-  for (const t of list.terminals) {
-    const g = groupOf(t);
-    if (!by.has(g)) by.set(g, []);
-    by.get(g)!.push(rowOf(t, spaceOf, now));
+/**
+ * The Mac's workspaces in its order, each with its terminals in its order (tab by tab), as Herdr.app shows
+ * them; a workspace with no live terminal is left out. Terminals the layout does not place go last, under
+ * "Other".
+ */
+export function workspaces(list: List, now = Date.now()): WorkspaceGroup[] {
+  const byAddr = new Map(list.terminals.map((t) => [t.address, t]));
+  const placed = new Set<string>();
+  const groups: WorkspaceGroup[] = [];
+  for (const sp of list.layout) {
+    const title = spaceName(sp, byAddr);
+    const terms = sp.tabs.flatMap((tb) => tb.terminals).flatMap((a) => byAddr.get(a) ?? []);
+    for (const t of terms) placed.add(t.address);
+    if (terms.length) groups.push({ id: sp.id, space: sp, title, rows: terms.map((t) => rowOf(t, title, now)) });
   }
-  return GROUPS.filter((g) => by.has(g.id)).map((g) => ({
-    ...g,
-    rows: by.get(g.id)!.sort((a, b) => (b.term.statusMs ?? 0) - (a.term.statusMs ?? 0)),
-  }));
+  const rest = list.terminals.filter((t) => !placed.has(t.address));
+  if (rest.length) groups.push({ id: "other", space: null, title: "Other", rows: rest.map((t) => rowOf(t, "", now)) });
+  return groups;
 }
 
 /** A Mac's name without its owner (`ByronWayne的 MacBook Pro`, `ByronWayne’s Mac mini` → `MacBook Pro`, `Mac mini`). */
@@ -117,7 +101,7 @@ export function shortName(name: string): string {
 export const macIcon = (name: string): "laptop" | "desktop" => (/macbook/i.test(name) ? "laptop" : "desktop");
 
 /** How many of a Mac's terminals need you. */
-export const needsCount = (list?: List) => list?.terminals.filter((t) => groupOf(t) === "needs").length ?? 0;
+export const needsCount = (list?: List) => list?.terminals.filter(needsYou).length ?? 0;
 
 /** What the list says when it has no rows. */
 export function emptyText(o: { status: string; core?: string; problem?: string }): string {

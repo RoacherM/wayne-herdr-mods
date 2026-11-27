@@ -33,7 +33,7 @@ test("a card per Mac; the list is the chosen card's Mac", async () => {
   await app.waitFor("id:pair-link", { timeout: 10000 });
   await app.paste("id:pair-link", { text: (cfg as any).link2 });
   await app.submit("id:pair-link");
-  await app.waitFor("text:Needs you", { timeout: 20000 });
+  await app.waitFor("text:herdr-relay", { timeout: 20000 });
   await app.wait(2500);
   expect(proRows()).toBe(false);
   expect(cards()).toEqual(["Mac mini", "MacBook Pro"]);
@@ -46,12 +46,13 @@ test("a card per Mac; the list is the chosen card's Mac", async () => {
   expect(cards()).toEqual(["Mac mini", "MacBook Pro"]);
   await app.screenshot(`${SHOTS}/3-pro-again.png`);
 
-  // New terminal lists this Mac's workspaces only.
-  await app.press("id:new-term");
-  await app.wait(900);
+  // ✎ on a workspace opens a new terminal in it, on this Mac.
+  await app.press("id:add-s1");
+  await app.waitFor("id:composer", { timeout: 15000 });
+  await app.wait(1200);
   await app.screenshot(`${SHOTS}/4-new-term.png`);
-  await app.back();
-  await app.wait(700);
+  await app.press("label:Back");
+  await app.waitFor("id:add-s1", { timeout: 10000 });
 
   await app.press("id:settings");
   await app.waitFor("id:settings-appearance", { timeout: 5000 });

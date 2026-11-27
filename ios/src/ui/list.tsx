@@ -21,7 +21,7 @@ export function PageTitle(props: { children: string }) {
       role="header"
       style={{
         paddingHorizontal: EDGE + 4,
-        paddingTop: 4,
+        paddingTop: 12,
         fontSize: font.size("display"),
         fontWeight: font.weight("display"),
         letterSpacing: font.letterSpacing("display"),
@@ -33,15 +33,33 @@ export function PageTitle(props: { children: string }) {
   );
 }
 
-/** A group of rows on one card, its title (and count, when more than one) on the rows' leading edge. */
-export function ListGroup(props: { title?: string; count?: number; children?: JSX.Element }) {
+/**
+ * A group of rows on one card: its title on the rows' leading edge (and the count, when given and more than
+ * one), and what acts on the whole group (`action`, a button) at the trailing edge.
+ */
+export function ListGroup(props: { title?: string; count?: number; action?: JSX.Element; children?: JSX.Element }) {
   return (
-    <View style={{ gap: 8, paddingTop: props.title ? 22 : 16 }}>
+    <View style={{ gap: 6, paddingTop: props.title ? 18 : 16 }}>
       <If when={props.title}>
-        <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6, paddingHorizontal: EDGE + density.pad }}>
+        <View
+          style={{
+            minHeight: 32,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            paddingStart: EDGE + density.pad,
+            paddingEnd: EDGE + 4,
+          }}
+        >
           <Text
             role="header"
-            style={{ fontSize: font.size("detail"), fontWeight: font.weight("title"), color: colors.mutedForeground }}
+            style={{
+              flexShrink: 1,
+              fontSize: font.size("detail"),
+              fontWeight: font.weight("title"),
+              color: colors.mutedForeground,
+              numberOfLines: 1,
+            }}
           >
             {props.title}
           </Text>
@@ -50,6 +68,8 @@ export function ListGroup(props: { title?: string; count?: number; children?: JS
               {String(props.count)}
             </Text>
           </If>
+          <View style={{ flex: 1 }} />
+          {props.action}
         </View>
       </If>
       <View style={[sectionSurface({ padded: true }), { marginHorizontal: EDGE, paddingVertical: 4 }]}>

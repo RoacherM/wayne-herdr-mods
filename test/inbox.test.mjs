@@ -1,12 +1,13 @@
-// The iOS home (ios/src/inbox.ts): the chosen Mac's terminals, grouped by what they need from you, and
-// what each Mac card says (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」).
+// The iOS home (ios/src/inbox.ts): the chosen Mac's terminals under its workspaces, in the Mac's own order,
+// and what each Mac card says (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { emptyText, formatRelTime, inbox, macIcon, needsCount, shortName } from '../ios/src/inbox.ts';
+import { emptyText, formatRelTime, macIcon, needsCount, shortName, workspaces } from '../ios/src/inbox.ts';
 
 const NOW = 1_800_000_000_000;
 const term = (address, state, ago, extra = {}) => ({ address, state, statusMs: NOW - ago * 1000, cwd: '/Users/me/proj', ...extra });
 const list = (terminals) => ({ core: 'online', terminals, layout: [{ id: 's1', name: 'proj', tabs: [{ id: 'a', terminals: terminals.map((t) => t.address) }] }] });
+const sp = (id, extra, ...tabs) => ({ id, ...extra, tabs: tabs.map((terminals, i) => ({ id: `${id}-${i}`, terminals })) });
 
 const mac = list([
   term('t1', 'blocked', 5, { kind: 'permission' }),
@@ -14,19 +15,29 @@ const mac = list([
   term('t3', 'done', 2, { msg: '测试全部通过' }),
   term('t9', 'working', 30),
 ]);
-const rowsOf = (l) => inbox(l, NOW).flatMap((g) => g.rows);
+const rowsOf = (l) => workspaces(l, NOW).flatMap((g) => g.rows);
 
-test('terminals land in groups, in the order they need you', () => {
-  assert.deepEqual(inbox(mac, NOW).map((g) => [g.title, g.rows.map((r) => r.term.address)]), [
-    ['Needs you', ['t1']],
-    ['Done', ['t3']],
-    ['Working', ['t9']],
-    ['Idle', ['t2']],
+test('terminals sit under their workspace, workspaces and terminals in the Mac\'s order', () => {
+  const l = {
+    terminals: ['t1', 't2', 't3', 't9'].map((a, i) => term(a, ['blocked', 'idle', 'done', 'working'][i], i)),
+    layout: [sp('s2', { name: 'site' }, ['t9']), sp('s1', { name: 'proj' }, ['t2', 't1'], ['t3'])],
+  };
+  assert.deepEqual(workspaces(l, NOW).map((g) => [g.id, g.title, g.rows.map((r) => r.term.address)]), [
+    ['s2', 'site', ['t9']],
+    ['s1', 'proj', ['t2', 't1', 't3']],
   ]);
+  assert.equal(workspaces(l, NOW)[1].space, l.layout[1]);
 });
 
-test('within a group the newest change comes first', () => {
-  assert.deepEqual(inbox(list([term('x', 'done', 50), term('y', 'done', 10)]), NOW)[0].rows.map((r) => r.term.address), ['y', 'x']);
+test('a workspace with no live terminal is left out; terminals the layout does not place go last, under Other', () => {
+  const l = {
+    terminals: [term('a', 'idle', 1), term('loose', 'working', 2)],
+    layout: [sp('s1', { name: 'gone' }, ['closed']), sp('s2', { name: 'proj' }, ['a'])],
+  };
+  assert.deepEqual(workspaces(l, NOW).map((g) => [g.id, g.title, g.space ? g.space.id : null, g.rows.map((r) => r.term.address)]), [
+    ['s2', 'proj', 's2', ['a']],
+    ['other', 'Other', null, ['loose']],
+  ]);
 });
 
 test('a blocked row says what it waits for; a done row keeps what the agent said', () => {
@@ -37,7 +48,8 @@ test('a blocked row says what it waits for; a done row keeps what the agent said
 });
 
 test('no terminals, no groups', () => {
-  assert.deepEqual(inbox({ terminals: [], layout: [] }, NOW), []);
+  assert.deepEqual(workspaces({ terminals: [], layout: [] }, NOW), []);
+  assert.deepEqual(workspaces({ terminals: [], layout: [sp('s1', { name: 'proj' }, [])] }, NOW), []);
 });
 
 test('a Mac card shows the name without its owner, and the right picture', () => {
@@ -100,29 +112,21 @@ test('badges and notes: an error says so, an unknown wait says Needs you, an idl
   assert.deepEqual([rows.w.where, rows.p.where, rows.s.where], ['claude', 'node', 'shell']);
 });
 
-test('a terminal with no status time sorts last in its group', () => {
-  const l = list([
-    { address: 'old', state: 'idle', cwd: '/Users/me/proj' },
-    term('new', 'idle', 9_000_000),
-  ]);
-  assert.deepEqual(inbox(l, NOW)[0].rows.map((r) => r.term.address), ['new', 'old']);
-  const both = list([{ address: 'x', state: 'idle' }, { address: 'y', state: 'idle', statusMs: 1 }]);
-  assert.deepEqual(inbox(both, NOW)[0].rows.map((r) => r.term.address), ['y', 'x']);
-});
-
-test('a row is titled by its workspace, with the folder when it differs; a workspace without a name borrows one', () => {
-  const sp = (id, extra, addrs) => ({ id, tabs: [{ id: `${id}t`, terminals: addrs }], ...extra });
+test('a row is titled by its program, with the folder when it is not the workspace\'s; a workspace without a name borrows one', () => {
   const l = {
-      core: 'online',
-      terminals: [
-        term('a', 'idle', 1, { cwd: '/Users/me/proj' }),
-        term('b', 'idle', 2, { cwd: '/Users/me/proj/sub' }),
-        term('c', 'idle', 3, { cwd: '/Users/me/site', where: 'site / 2' }),
-        term('d', 'idle', 4, { cwd: '/Users/me/jobs' }),
-        term('e', 'idle', 5, { cwd: '/Users/me/loose' }),
-      ],
-      layout: [sp('s1', { name: 'proj' }, ['a', 'b']), sp('s2', {}, ['closed', 'c']), sp('s3', { folder: '~/Projects/jobs/' }, ['d'])],
+    core: 'online',
+    terminals: [
+      term('a', 'idle', 1, { cwd: '/Users/me/proj', app: 'claude' }),
+      term('b', 'idle', 2, { cwd: '/Users/me/proj/sub', program: 'zsh' }),
+      term('c', 'idle', 3, { cwd: '/Users/me/site', where: 'site / 2' }),
+      term('d', 'idle', 4, { cwd: '/Users/me/jobs', program: 'node' }),
+      term('e', 'idle', 5, { cwd: '/Users/me/loose' }),
+      term('f', 'idle', 6, { cwd: null }),
+    ],
+    layout: [sp('s1', { name: 'proj' }, ['a', 'b']), sp('s2', {}, ['closed', 'c']), sp('s3', { folder: '~/Projects/jobs/' }, ['d'])],
   };
-  const title = Object.fromEntries(inbox(l, NOW)[0].rows.map((r) => [r.term.address, r.title]));
-  assert.deepEqual(title, { a: 'proj', b: 'proj · sub', c: 'site', d: 'jobs', e: 'loose' });
+  const groups = workspaces(l, NOW);
+  assert.deepEqual(groups.map((g) => g.title), ['proj', 'site', 'jobs', 'Other']);
+  const title = Object.fromEntries(groups.flatMap((g) => g.rows).map((r) => [r.term.address, r.title]));
+  assert.deepEqual(title, { a: 'claude', b: 'zsh · sub', c: 'shell', d: 'node', e: 'shell · loose', f: 'shell' });
 });

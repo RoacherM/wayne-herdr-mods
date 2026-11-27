@@ -701,16 +701,16 @@ npm run ios:dev                        # Mac 上的 iPhone 尺寸窗口（Cataly
 
 ## 原生 App 首页（收件箱）（2026-11-27）
 
-同一天改了四轮，最后用户在 HTML 原型（`.scratch/home-proto/`，三种画法 A/B/C）里选了 **A「设备 + 会话」**，并要求用 [shadcn-nsh](https://shadcn-nsh.aning.dev/) 的组件来做。之前的「所有 Mac 合成一张」被否：会话混在一起，设置里换 Mac 看不出变化。范围按用户的说法：**一次只看一台 Mac**。界面上的字全部用英文（用户 2026-11-27：「i only need english words」）；Mac 传来的数据（工作区名、agent 的提问、Mac 的名字）原样显示。
+同一天改了五轮，最后用户在 HTML 原型（`.scratch/home-proto/`，三种画法 A/B/C）里选了 **A「设备 + 会话」**，并要求用 [shadcn-nsh](https://shadcn-nsh.aning.dev/) 的组件来做。之前的「所有 Mac 合成一张」被否：会话混在一起，设置里换 Mac 看不出变化。按状态分组（Needs you / Done / Working / Idle）和右上角的 ✎、设置页右上的外观/搜索也被否：「会话应该跟 Mac 上的工作区一起分组，✎ 只放在工作区上」「右上角这些图标不知道是干什么的」。范围按用户的说法：**一次只看一台 Mac，会话按那台 Mac 的工作区分组**。界面上的字全部用英文（用户 2026-11-27：「i only need english words」）；Mac 传来的数据（工作区名、agent 的提问、Mac 的名字）原样显示。
 
-文件：`ios/src/screens/HomeShell.tsx`（两个标签页的外壳 + Sessions）、`ios/src/screens/SettingsScreen.tsx`（Settings 标签页）、`ios/src/inbox.ts`（分组、标题、空状态这些纯逻辑，`test/inbox.test.mjs` 直接测）、`ios/src/ui/list.tsx`（大标题、带标题的分组卡片、行）、`ios/src/ui/home.tsx`（会话行、Mac 卡片、底栏标签）。
+文件：`ios/src/screens/HomeShell.tsx`（两个标签页的外壳 + Sessions）、`ios/src/screens/SettingsScreen.tsx`（Settings 标签页）、`ios/src/inbox.ts`（按工作区分组、行的标题、空状态这些纯逻辑，`test/inbox.test.mjs` 直接测）、`ios/src/ui/list.tsx`（大标题、带标题的分组卡片、行）、`ios/src/ui/home.tsx`（会话行、Mac 卡片、底栏标签）。
 
-- **布局**：底部浮着一条玻璃底栏，两个标签 **Sessions / Settings**。Sessions 页：右上 ✎（新建终端），大标题 `Sessions`，下面横排每台已配对 Mac 一张卡片（按名字排序，选中时位置不变），再往下是选中那台 Mac 的会话。点卡片就换 Mac（`switchDesktop`），列表随之换成那台的。
+- **布局**：底部浮着一条玻璃底栏，两个标签 **Sessions / Settings**；两页右上角都不放图标。Sessions 页：大标题 `Sessions`，下面横排每台已配对 Mac 一张卡片（按名字排序，选中时位置不变），再往下是选中那台 Mac 的会话。点卡片就换 Mac（`switchDesktop`），列表随之换成那台的。
 - **Mac 卡片**：左上是图标（名字里有 MacBook 用笔记本，否则用显示器），右上一个点（绿 = 在线，灰 = 不在线），下面是短名字（去掉「XX 的」「XX’s」）和橙点 + 需要你处理的数量。选中的卡片描主色边、底色带一层主色。没选中的 Mac 的状态和数量来自后台连接（`bgLinks` / `lists`）。读屏标签：`ByronWayne’s Mac mini, online, 4 need you`。
-- **按要你做什么分组**，顺序固定：Needs you（`blocked`、`error`）→ Done → Working → Idle；组内按状态变化时间新到旧；空组不显示；组名后面写数量（只有 1 个时不写）。
-- **一行，字尽量少**：40pt 头像（工作区首字母，颜色由名字决定）· 标题（工作区 · 目录）+ 第二行（程序图标 + agent 说的话，没有就写程序名）· 右边一个点和时间。橙点 = 需要你，红点 = 出错，蓝点 = 完成，转圈 = 工作中。不写文字胶囊；等什么写在整行的读屏标签里（`Needs approval` / `Has a question` / `Needs login` / `Needs you` / `Error`）。
-- **新建终端（✎）**：弹窗列出当前 Mac 的工作区，建好后进终端页。
-- **Settings**：Connection（Current Mac、Paired Macs、Notifications 开关）、无标题一组（Appearance、Connected via、Send test notification）、Devices（Pair a Mac、Remove this Mac）。右上玻璃胶囊里是外观和搜索；搜索按英文关键词过滤，行全被滤掉的组整组不画，剩下的第一行上面不画分隔线。
+- **按 Mac 上的工作区分组**，和 Herdr.app 一样：工作区按 Mac 布局里的顺序，组内终端按标签页、再按窗格的顺序（不按状态重排，状态靠右边的点）。没有活终端的工作区不显示；Mac 布局里找不到的终端放在最后一组 `Other`（它没有 ✎）。`inbox.ts` 的 `workspaces()`。
+- **新建终端（✎）放在每个工作区的标题右边**：点了直接在那个工作区建终端（`term.new`），建好后进终端页。不再有顶栏的 ✎ 和选工作区的弹窗。
+- **一行，字尽量少**：程序图标（放在库的图标方块里）· 标题（程序名；目录和工作区名不同时加 ` · 目录`，例如 `claude · tmp`）+ agent 说的话（没有就只有一行）· 右边一个点和时间。橙点 = 需要你，红点 = 出错，蓝点 = 完成，转圈 = 工作中。不写文字胶囊；等什么写在整行的读屏标签里（`Needs approval` / `Has a question` / `Needs login` / `Needs you` / `Error`）。
+- **Settings**：Connection（Current Mac、Paired Macs、Notifications 开关）、无标题一组（Appearance、Connected via、Send test notification）、Devices（Pair a Mac、Remove this Mac）。没有搜索：一共 8 行，一屏放得下；外观只在 Appearance 这一行里。
 
 **组件库：shadcn-nsh 0.10（Apple 主题）。** 用 `npx -y shadcn-nsh@0.10 init --theme apple` 和 `add` 复制进 `ios/`（0.10 对应 nsh 0.6.1，0.11 起要 nsh 0.7.1）：`ios/lib/ui/`（主题读取、`sectionSurface` / `listRow` / `plainRow` / `RowDivider`、lucide 的 `Icon`）、`ios/components/ui/`（`Item*`、`Avatar`、`Pressable`、`Spinner`、`Switch`、`Empty` 等）、`ios/themes/apple/`、`ios/nsh-ui.json`。`lucide` 装在 `ios/package.json`（不要装进根目录的 `package.json`：`add` 在 `ios/` 没有 `package.json` 时会往上找到根目录）。`@/` 别名在 `ios/nsh.json` 的 `resolve.alias` 和 `ios/tsconfig.json` 里。
 - **颜色角色按 shadcn 的意思**：`primary` = 主色（iOS 蓝，深色 `#0a84ff`、浅色 `#007aff`），`accent` = 选中或按下的行用的浅底（`var(--muted)`）。以前我们的 `accent` 是蓝色、`primary` 是白/黑；这次对调后，原来的类名已全部改成新的意思（PairScreen/PreviewScreen 的白底黑字按钮改用 `bg-foreground text-background`）。
@@ -728,23 +728,24 @@ npm run ios:dev                        # Mac 上的 iPhone 尺寸窗口（Cataly
 | 按下一行 | `listRow`：变暗到主题的 `pressed-opacity`，原生处理 | 同样（只是透明度） |
 | 按下 Mac 卡片 | `Pressable`：缩到 98% | 不缩 |
 | 选中另一张 Mac 卡片 | 边框和底色 150 ms 过渡 | 同样（只是颜色） |
-| 按下 ✎ / 底栏标签 / 圆钮 | 缩到 0.95，150 ms | 系统处理 |
+| 按下工作区的 ✎ | 库的 `IconButton`：缩到 90% | 不缩 |
+| 按下底栏标签 / 圆钮 | 缩到 0.95，150 ms | 系统处理 |
 | Working、重连、Transcribing… | 库里的 `Spinner` 转圈（800 ms 一圈） | 不画，旁边的字说明 |
-| 行在组之间移动（状态变了）、换 Mac 后整张列表换掉 | 不动画：状态一秒可能变好几次，动起来反而乱 | — |
+| 状态变了（点和第二行跟着换）、换 Mac 后整张列表换掉 | 不动画：状态一秒可能变好几次，动起来反而乱；行的位置不随状态变 | — |
 | 弹窗开关 | nsh `Sheet` 自己的滑入滑出 | nsh 处理 |
 | 首页 ↔ 终端页 | UIKit 原生导航（推入、左缘滑返）；两个标签页之间直接切换 | 系统处理 |
 
 测法（要先 `npm run relay:dev`、`node dev/fake-desktop.mjs`；换 Mac 的测试再开一个 `FAKE_SESSION=relay-ui-2 FAKE_NAME='ByronWayne’s Mac mini' node dev/fake-desktop.mjs`，`FAKE_NAME` 是 Mac 显示的名字。`node dev/many-spaces.mjs <fake-desktop 的数据目录>` 给第一台加 12 个工作区，并把一条新配对链接写进 `ios/probe/link.json`；链接配过一次就失效，每个模拟器测试前都要重写，两台时写成 `{ "link": …, "link2": … }`）：
 ```sh
-node --test test/inbox.test.mjs test/ios-spinner.test.mjs     # 纯逻辑：分组、排序、标题下那一行、空状态；转圈都是库里的 Spinner
-cd ios && nsh test probe/home.test.tsx                       # 无界面：分组顺序、点和读屏标签
-cd ios && nsh test probe/switch-mac.test.tsx --target ios     # 模拟器：配两台，点卡片换 Mac，列表只剩那台的行，卡片位置不变；深浅色截图 /tmp/shots-switch/
+node --test test/inbox.test.mjs test/ios-spinner.test.mjs     # 纯逻辑：按工作区分组和 Mac 的顺序、Other、行的标题、空状态；转圈都是库里的 Spinner
+cd ios && nsh test probe/home.test.tsx                       # 无界面：工作区顺序、组内顺序、点和读屏标签、✎ 在工作区上、没有状态分组
+cd ios && nsh test probe/switch-mac.test.tsx --target ios     # 模拟器：配两台，点卡片换 Mac，列表只剩那台的行，卡片位置不变；点工作区的 ✎ 进新终端；深浅色截图 /tmp/shots-switch/
 cd ios && nsh test probe/spinner.test.tsx --target ios        # 模拟器：转圈真的在转（两张截图不同，/tmp/shots-spin/），减弱动态效果时不画
-cd ios && nsh test probe/sheets-scroll.test.tsx --target ios  # 模拟器：新建终端弹窗滑到最后一行 + 深浅色截图，/tmp/shots/
+cd ios && nsh test probe/sheets-scroll.test.tsx --target ios  # 模拟器：首页滑到最后一个工作区、Paired Macs 弹窗 + 深浅色截图，/tmp/shots/
 cd ios && nsh test probe/shots.test.tsx --target ios          # 模拟器：配对页、首页、终端页、设置页截图，/tmp/shots/
 cd ios && nsh test probe/files-scroll.test.tsx --target ios   # 模拟器：文件弹窗滑到最后一项
 ```
-2026-11-27 结果（iOS 27.2 模拟器 iPhone 18 Pro Max，nsh 0.6.1，shadcn-nsh 0.10.0）：除 `files-scroll` 这次没跑外全过。模拟器里点配对页的箭头键没反应（键盘挡着），测试里用 `submit("id:pair-link")`。还没换成英文的：Mac 端（`host/`）发给手机的报错，例如过期配对链接的提示；`ios/App.test.tsx` 在这次改动前就已经过不了（还在找旧首页的文字），没有修。
+2026-11-27 结果（iOS 27.2 模拟器 iPhone 18 Pro Max，nsh 0.6.1，shadcn-nsh 0.10.0）：以上全过。假 Mac 没有 Herdr.app 维护布局，✎ 建出的终端在它那里落在 `Other`；真 Herdr.app 会把它放进对应工作区（未在真机上验证）。模拟器里点配对页的箭头键没反应（键盘挡着），测试里用 `submit("id:pair-link")`。还没换成英文的：Mac 端（`host/`）发给手机的报错，例如过期配对链接的提示；`ios/App.test.tsx` 在这次改动前就已经过不了（还在找旧首页的文字），没有修。
 
 ## 内置浏览器：nsh 探针（2026-11-06）
 

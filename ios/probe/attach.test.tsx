@@ -9,7 +9,7 @@ test("image → [Image #1] in Claude Code", async () => {
   await app.waitFor("id:pair-link", { timeout: 15000 });
   await app.paste("id:pair-link", { text: cfg.link });
   await app.submit("id:pair-link");
-  await app.waitFor("id:new-term", { timeout: 20000 });
+  await app.waitFor("id:tab-sessions", { timeout: 20000 });
   await app.press("text:zsh >> nth=0");
   await app.waitFor("id:composer");
   await app.wait(1500);

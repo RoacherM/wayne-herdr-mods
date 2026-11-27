@@ -10,7 +10,7 @@ test("typing goes into the program's own line", async () => {
   const app = await open("../App.tsx", { network: "live" });
   await app.paste("id:pair-link", { text: cfg.link });
   await app.submit("id:pair-link");
-  await app.waitFor("id:new-term", { timeout: 20000 });
+  await app.waitFor("id:tab-sessions", { timeout: 20000 });
 
   // A question (the fake claude is blocked): typing waits, the answer goes first.
   await app.press("text:claude >> nth=0");

@@ -1,11 +1,10 @@
 // The home screen's controls (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」), built on shadcn-nsh's parts
-// (components/ui, lib/ui): a session is an Item on a `listRow` (its group is list.tsx's ListGroup), a Mac is
-// a pressable card. The floating chrome (dock, ✎, sheet close) stays Liquid
+// (components/ui, lib/ui): a session is an Item on a `listRow` under its workspace (list.tsx's ListGroup), a
+// Mac is a pressable card. The floating chrome (dock, ✎, sheet close) stays Liquid
 // Glass from controls.tsx.
 import { Text, View } from "nsh";
 import { Button } from "nsh/base";
 import type { IconNode } from "lucide";
-import { Avatar } from "@/components/ui/avatar";
 import { ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Pressable } from "@/components/ui/pressable";
 import { Spinner } from "@/components/ui/spinner";
@@ -13,19 +12,7 @@ import { Icon } from "@/lib/ui/icons";
 import { listRow, RowDivider, sectionSurface } from "@/lib/ui/surface";
 import { colors, font, tints } from "@/lib/ui/theme";
 import type { Terminal } from "../conn";
-import { monogramOf, ProgIcon } from "./controls";
-
-/** A workspace's avatar: its initials on the identity hue of its name, beside the row's own words. */
-export function SpaceAvatar(props: { name: string; side?: number }) {
-  const side = props.side ?? 40;
-  return (
-    <Avatar
-      name={monogramOf(props.name)}
-      accessibilityLabel=""
-      style={{ width: side, height: side }}
-    />
-  );
-}
+import { ProgIcon } from "./controls";
 
 /** A small round mark in one color: the state a word would say, where a row has no room for the word. */
 function Dot(props: { color: string; label?: string }) {
@@ -44,14 +31,12 @@ const NOTE_INK = {
   bad: () => colors.destructive,
 } as const;
 
-/** A terminal in the inbox: avatar · title over what it says (or where it runs) · a state mark and the time. */
+/** A terminal under its workspace: its program's icon · the program (and folder) over what the agent says · a state mark and the time. */
 export function SessionRow(props: {
   first: boolean;
-  avatar: string;
   title: string;
   note?: string;
   noteTone?: keyof typeof NOTE_INK;
-  where: string;
   term: Terminal;
   badge?: { label: string; tone: "warn" | "bad" } | null;
   mark?: "unread" | "working" | null;
@@ -71,19 +56,16 @@ export function SessionRow(props: {
       focusVisibleStyle={row.focusVisibleStyle}
     >
       <RowDivider show={!props.first} />
-      <ItemMedia>
-        <SpaceAvatar name={props.avatar} />
+      <ItemMedia variant="icon">
+        <ProgIcon t={props.term} size={18} tone="muted" />
       </ItemMedia>
       <ItemContent>
         <ItemTitle style={{ numberOfLines: 1 }}>{props.title}</ItemTitle>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <ProgIcon t={props.term} size={13} tone="muted" />
-          <ItemDescription
-            style={{ flex: 1, numberOfLines: 1, color: NOTE_INK[props.note ? props.noteTone ?? "muted" : "muted"]() }}
-          >
-            {props.note || props.where}
+        <If when={props.note}>
+          <ItemDescription style={{ numberOfLines: 1, color: NOTE_INK[props.noteTone ?? "muted"]() }}>
+            {props.note}
           </ItemDescription>
-        </View>
+        </If>
       </ItemContent>
       <ItemActions>
         <If when={props.badge}>

@@ -72,18 +72,6 @@ export function fmtBytes(n?: number) {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function monogramOf(label: string): string {
-  const clean = label.trim().replace(/^[^A-Za-z0-9\u4e00-\u9fa5]+/, "");
-  if (!clean) return "HD";
-  const parts = clean.split(/[-_./\s]+/).filter(Boolean);
-  if (parts.length >= 2 && /^[A-Za-z0-9]/.test(parts[0]) && /^[A-Za-z0-9]/.test(parts[1])) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  const alnum = clean.replace(/[^A-Za-z0-9]/g, "");
-  if (alnum.length >= 2) return alnum.slice(0, 2).toUpperCase();
-  return clean.slice(0, 2).toUpperCase();
-}
-
 export function Icon(props: { src: any; size?: number; class?: string }) {
   const n = props.size ?? 20;
   return (

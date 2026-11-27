@@ -8,7 +8,7 @@ test("screens", async () => {
   await app.screenshot("/tmp/shots/a-pair.png");
   await app.paste("id:pair-link", { text: cfg.link });
   await app.submit("id:pair-link");
-  await app.waitFor("id:new-term", { timeout: 20000 });
+  await app.waitFor("id:tab-sessions", { timeout: 20000 });
   await app.wait(1500);
   await app.screenshot("/tmp/shots/b-home.png");
   await app.press("text:zsh >> nth=0");
