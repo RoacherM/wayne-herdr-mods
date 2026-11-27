@@ -14,14 +14,15 @@ const css = await readFile(join(here, '../node_modules/@xterm/xterm/css/xterm.cs
 const html = `<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>${css}
-html,body{margin:0;height:100%;overflow:hidden;-webkit-text-size-adjust:100%;-webkit-touch-callout:none}
-#vp{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 6px;box-sizing:border-box;-webkit-touch-callout:none}
-#host{width:max-content;-webkit-user-select:none;user-select:none}
-/* xterm's accessibility tree re-enables user-select:text; the WebView would then show its own
-   selection and Copy/Translate callout next to ours. Selection here is xterm's, never the DOM's. */
-.xterm .xterm-accessibility-tree{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
-/* The terminal has its own selection (xterm) and a system menu via SelectionMenu; the WebView's
-   built-in DOM selection would otherwise show a second highlight and its own Copy/Translate menu. */
+/* Nothing on this page is DOM-selectable. The selection is xterm's (painted cells + #sel-ui handles)
+   and the menu is the system one from Swift's SelectionMenu. A selectable element anywhere lets the
+   WebView's own long-press start a second selection with its Copy/Translate menu over ours: our
+   drag handles appear under the finger at 380 ms, and the WebView's long-press then selected them
+   (I-009, iOS 27.2 simulator, 2026-11-27). xterm's accessibility tree turns user-select back on. */
+html,body{margin:0;height:100%;overflow:hidden;-webkit-text-size-adjust:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#vp{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 6px;box-sizing:border-box}
+#host{width:max-content}
+.xterm .xterm-accessibility-tree{-webkit-user-select:none!important;user-select:none!important}
 #sel-ui{position:fixed;inset:0;pointer-events:none;z-index:20;display:none}
 .sel-h{position:absolute;width:36px;height:44px;pointer-events:auto;touch-action:none;transform:translate(-50%,0)}
 .sel-h i{position:absolute;left:50%;width:2px;margin-left:-1px;background:#0a84ff;border-radius:1px}
