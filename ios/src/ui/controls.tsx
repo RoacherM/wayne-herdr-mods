@@ -1,4 +1,4 @@
-import { colorScheme, host, Image, platform, safeArea, Text, token, View, windowSize } from "nsh";
+import { colorScheme, host, Image, platform, reduceMotion, safeArea, Text, token, View, windowSize } from "nsh";
 import type { JSX, SheetDetent, ViewStyle } from "nsh/types";
 import { Button, Sheet, Switch as BaseSwitch } from "nsh/base";
 import { Haptics, isAvailable as mobileAvailable } from "nsh/mobile";
@@ -308,27 +308,15 @@ export function CardDivider() {
 }
 
 /** "Needs you" and the like: text on its status color, never color alone. */
-export function StateBadge(props: { label: string; tone: "warn" | "bad" }) {
-  return (
-    <View class={`h-[26px] items-center justify-center rounded-[8px] px-2.5 ${props.tone === "bad" ? "bg-bad/15" : "bg-warn/15"}`} style={CARD_CURVE}>
-      <Text class={`text-[13px] font-semibold ${props.tone === "bad" ? "text-bad" : "text-warn"}`} style={{ numberOfLines: 1 }}>
-        {props.label}
-      </Text>
-    </View>
-  );
-}
-
 const NOTE_TONE = { muted: "text-muted-foreground", warn: "text-warn", bad: "text-bad" } as const;
 
-/** A terminal in the inbox: avatar · title + what it says / where it runs · state and time. */
+/** A terminal in the inbox: avatar · title + what it says / where it runs · a state dot and time. */
 export function SessionRow(props: {
   avatar: string;
   title: string;
   note?: string;
   noteTone?: "muted" | "warn" | "bad";
   where: string;
-  /** The row's Mac, first on the second line: only when more than one Mac is paired. */
-  mac?: string;
   term: Terminal;
   badge?: { label: string; tone: "warn" | "bad" } | null;
   mark?: "unread" | "working" | null;
@@ -341,7 +329,7 @@ export function SessionRow(props: {
     <Button
       onPress={props.onPress}
       testID={props.testID}
-      accessibilityLabel={[props.title, props.badge?.label, props.note, props.mac].filter(Boolean).join("，")}
+      accessibilityLabel={[props.title, props.badge?.label, props.note].filter(Boolean).join("，")}
       class="min-h-[68px] flex-row items-center gap-3.5 px-4 py-3 transition-colors duration-100 active:bg-secondary"
     >
       <MonogramBadge label={props.avatar} size="md" />
@@ -350,19 +338,16 @@ export function SessionRow(props: {
           {props.title}
         </Text>
         <View class="flex-row items-center gap-1.5">
-          {props.mac ? (
-            <Text class="shrink-0 text-[14px] text-muted-foreground" style={{ numberOfLines: 1 }}>{props.mac} ·</Text>
-          ) : null}
           <ProgIcon t={props.term} size={13} tone="muted" />
           <Text class={`flex-1 text-[14px] ${noteCls}`} style={{ numberOfLines: 1 }}>
             {props.note || props.where}
           </Text>
         </View>
       </View>
-      <View class="flex-row items-center gap-2.5">
-        {props.badge ? <StateBadge label={props.badge.label} tone={props.badge.tone} /> : null}
+      <View class="shrink-0 flex-row items-center gap-2.5">
+        {props.badge ? <View class={`h-2 w-2 rounded-full ${props.badge.tone === "bad" ? "bg-bad" : "bg-warn"}`} /> : null}
         {props.mark === "unread" ? <View class="h-2 w-2 rounded-full bg-accent" accessibilityLabel="完成" /> : null}
-        {props.mark === "working" ? <Spinner /> : null}
+        {props.mark === "working" ? <Spinner label="工作中" /> : null}
         {props.time ? (
           <Text class="min-w-[30px] text-right text-[13.5px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
             {props.time}
@@ -373,15 +358,26 @@ export function SessionRow(props: {
   );
 }
 
-/** A small turning ring: something is working. Rests with reduced motion. */
-export function Spinner() {
+const SPINNER_TINT = { accent: "tint-accent", term: "tint-term-muted" } as const;
+
+/**
+ * A small turning ring: something is under way (working, 识别中…, reconnecting). Every busy circle is this
+ * one: 2026-11-27 the terminal page drew the ring as a plain icon and it sat still as a quarter circle.
+ * With reduced motion it is left out, not frozen: the words next to it say what is going on.
+ */
+export function Spinner(props: { size?: number; tone?: keyof typeof SPINNER_TINT; label?: string }) {
+  const size = props.size ?? 14;
   return (
-    <View
-      class="h-3.5 w-3.5 motion-safe:animate-spin"
-      accessibilityLabel="工作中"
-    >
-      <Image src={spinnerIcon} class="tint-accent" style={{ width: 14, height: 14 }} />
-    </View>
+    <If when={!reduceMotion()}>
+      <View
+        class="animate-spin"
+        style={{ width: size, height: size }}
+        accessibilityLabel={props.label}
+        testID="spinner"
+      >
+        <Image src={spinnerIcon} class={SPINNER_TINT[props.tone ?? "accent"]} style={{ width: size, height: size }} />
+      </View>
+    </If>
   );
 }
 

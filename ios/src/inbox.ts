@@ -1,5 +1,5 @@
-// The home inbox (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」): the terminals of every paired Mac
-// in one list, grouped by what they need from you. Pure (no nsh), so test/inbox.test.mjs runs it in Node.
+// The home inbox (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」): the current Mac's terminals,
+// grouped by what they need from you. Pure (no nsh), so test/inbox.test.mjs runs it in Node.
 import type { List, Space, Terminal } from "./conn";
 
 export const KIND_TEXT: Record<string, string> = {
@@ -32,9 +32,6 @@ export function spaceName(space: Space, byAddr: Map<string, Terminal>) {
   return base(space.folder) || "工作区";
 }
 
-/** A paired Mac as the inbox sees it: its link status and the last terminal list it sent. */
-export type Mac = { id: string; name: string; status: string; list?: List };
-
 export type Group = "needs" | "done" | "working" | "idle";
 export const GROUPS: { id: Group; title: string }[] = [
   { id: "needs", title: "需要你" },
@@ -46,9 +43,6 @@ export const groupOf = (t: Terminal): Group =>
   t.state === "blocked" || t.state === "error" ? "needs" : t.state === "done" ? "done" : t.state === "working" ? "working" : "idle";
 
 export type InboxRow = {
-  key: string;
-  macId: string;
-  mac: string;
   term: Terminal;
   spaceTitle: string;
   title: string;
@@ -57,12 +51,6 @@ export type InboxRow = {
   badge: { label: string; tone: "warn" | "bad" } | null;
   time: string;
 };
-
-const coreUp = (l?: List) => !l?.core || l.core === "online";
-
-/** Whether a Mac's rows show: it is up or coming back (its last list stays, no flicker), with herdr running. */
-const listed = (mac: Mac): mac is Mac & { list: List } =>
-  (mac.status === "ready" || mac.status === "connecting") && Boolean(mac.list) && coreUp(mac.list);
 
 /** Each terminal's workspace name, from the Mac's layout. */
 function spaceTitles(list: List): Map<string, string> {
@@ -89,14 +77,11 @@ const titleOf = (spaceTitle: string, cwdBase: string, where: string) =>
 /** What the agent last said, unless it is idle again. */
 const noteOf = (t: Terminal) => (t.msg && (t.state ?? "idle") !== "idle" ? t.msg : "");
 
-function rowOf(mac: Mac, t: Terminal, spaceOf: Map<string, string>, now: number): InboxRow {
+function rowOf(t: Terminal, spaceOf: Map<string, string>, now: number): InboxRow {
   const cwdBase = base(t.cwd);
   const spaceTitle = spaceOf.get(t.address) ?? (cwdBase || t.address);
   const where = t.app || t.program || "shell";
   return {
-    key: `${mac.id}:${t.address}`,
-    macId: mac.id,
-    mac: mac.name,
     term: t,
     spaceTitle,
     title: titleOf(spaceTitle, cwdBase, where),
@@ -107,35 +92,26 @@ function rowOf(mac: Mac, t: Terminal, spaceOf: Map<string, string>, now: number)
   };
 }
 
-/** One Mac's terminals as rows; none when it is down. */
-function rowsOf(mac: Mac, now: number): InboxRow[] {
-  if (!listed(mac)) return [];
-  const spaceOf = spaceTitles(mac.list);
-  return mac.list.terminals.map((t) => rowOf(mac, t, spaceOf, now));
-}
-
-/** Why a Mac shows nothing, or null when it is fine (or still connecting: no flicker while it comes back). */
-function downText(mac: Mac): string | null {
-  if (mac.status === "offline") return `${mac.name} 离线`;
-  if (mac.status === "error") return `${mac.name} 连接出错`;
-  if (mac.status === "ready" && !coreUp(mac.list)) return `${mac.name} · herdr 未运行`;
-  return null;
-}
-
-/** Every Mac's rows by group (newest change first within a group, empty groups left out), and the Macs that are down. */
-export function inbox(macs: Mac[], now = Date.now()) {
+/** The terminals by group (newest change first within a group, empty groups left out). */
+export function inbox(list: List, now = Date.now()) {
+  const spaceOf = spaceTitles(list);
   const by = new Map<Group, InboxRow[]>();
-  for (const mac of macs) {
-    for (const row of rowsOf(mac, now)) {
-      const g = groupOf(row.term);
-      if (!by.has(g)) by.set(g, []);
-      by.get(g)!.push(row);
-    }
+  for (const t of list.terminals) {
+    const g = groupOf(t);
+    if (!by.has(g)) by.set(g, []);
+    by.get(g)!.push(rowOf(t, spaceOf, now));
   }
-  const groups = GROUPS.filter((g) => by.has(g.id)).map((g) => ({
+  return GROUPS.filter((g) => by.has(g.id)).map((g) => ({
     ...g,
     rows: by.get(g.id)!.sort((a, b) => (b.term.statusMs ?? 0) - (a.term.statusMs ?? 0)),
   }));
-  const down = macs.map(downText).filter((s): s is string => Boolean(s));
-  return { groups, down };
+}
+
+/** The line under the title: the Mac's name, and words only when something is wrong. `state` picks its mark. */
+export function macLine(o: { name: string; status: string; core?: string; problem?: string }) {
+  if (o.status === "ready" && o.core && o.core !== "online") return { text: `${o.name} · herdr 未运行`, state: "down" as const };
+  if (o.status === "ready") return { text: o.name, state: "up" as const };
+  if (o.status === "offline") return { text: `${o.name} · 离线`, state: "down" as const };
+  if (o.status === "error") return { text: o.problem || `${o.name} · 连接出错`, state: "down" as const };
+  return { text: `${o.name}…`, state: "busy" as const };
 }

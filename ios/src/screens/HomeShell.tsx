@@ -1,18 +1,20 @@
-// The first screen: the inbox of every paired Mac's terminals, grouped by what they need from you
-// (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」). ✎ opens a new terminal, ⚙ pushes Settings.
+// The first screen: the current Mac's terminals, grouped by what they need from you
+// (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」). ✎ opens a new terminal, ⚙ pushes Settings, where
+// the Mac is changed.
 import { computed, effect, lifecycle, safeArea, Scroll, signal, Text, View } from "nsh";
 import { Button, NavPage } from "nsh/base";
 import {
-  consumePendingNotificationTap, desktops, lists, macStatuses, paired, problem, refresh, refreshNotifyStatus,
-  rpcOn, status, switchDesktop, type Space,
+  consumePendingNotificationTap, info, list, paired, problem, refresh, refreshNotifyStatus, rpc, status,
+  switchDesktop, type Space,
 } from "../conn";
-import { inbox, type InboxRow, type Mac, spaceName } from "../inbox";
+import { inbox, macLine, type InboxRow, spaceName } from "../inbox";
 import {
   BottomSheet, CardDivider, fitDetent, GlassCircle, Icon, ListCard, MonogramBadge, SectionHeader, SessionRow,
-  STATUS_TEXT, tapHaptic,
+  Spinner, STATUS_TEXT, tapHaptic,
 } from "../ui/controls";
 import composeIcon from "../../assets/compose.svg";
 import gearIcon from "../../assets/gear.svg";
+import wifiIcon from "../../assets/wifi.svg";
 import wifiOffIcon from "../../assets/wifi-off.svg";
 
 export function HomeShell(props: {
@@ -39,39 +41,33 @@ export function HomeShell(props: {
   });
   checkNotificationTap();
 
-  /** Every paired Mac with its link status (the active link's, or its background link's) and last list. */
-  const macs = computed<Mac[]>(() => desktops().map((d) => ({
-    id: d.desktopId,
-    name: d.desktopName || "Mac",
-    status: d.desktopId === paired()?.desktopId ? status() : (macStatuses()[d.desktopId] ?? "connecting"),
-    list: lists()[d.desktopId],
-  })));
-  const view = computed(() => inbox(macs()));
-  /** Name each row's Mac only when there is more than one. */
-  const manyMacs = computed(() => desktops().length > 1);
-
-  /** The workspaces a new terminal can go in: those of every Mac that is up. */
-  const newTermSpaces = computed(() => macs().flatMap((m) => {
-    if (m.status !== "ready" || !m.list || (m.list.core && m.list.core !== "online")) return [];
-    const byAddr = new Map(m.list.terminals.map((t) => [t.address, t]));
-    return m.list.layout.map((sp) => ({ macId: m.id, mac: m.name, space: sp, name: spaceName(sp, byAddr) }));
+  const view = computed(() => inbox(list()));
+  const line = computed(() => macLine({
+    name: paired()?.desktopName ?? info()?.desktopName ?? "Mac",
+    status: status(),
+    core: list().core,
+    problem: problem(),
   }));
 
-  async function openRow(row: InboxRow) {
+  /** The workspaces a new terminal can go in. */
+  const newTermSpaces = computed(() => {
+    const byAddr = new Map(list().terminals.map((t) => [t.address, t]));
+    return list().layout.map((sp) => ({ space: sp, name: spaceName(sp, byAddr) }));
+  });
+
+  function openRow(row: InboxRow) {
     tapHaptic();
-    if (row.macId !== paired()?.desktopId) await switchDesktop(row.macId);
     props.onOpenTerm(row.term.address, "row");
   }
 
-  async function createTerminalIn(macId: string, sp: Space) {
+  async function createTerminalIn(sp: Space) {
     if (creating()) return;
     creating.set(true);
     tapHaptic();
     newTermOpen.set(false);
     try {
-      const { address } = (await rpcOn(macId, "term.new", { space: sp.id }, 15_000)) as { address: string };
-      if (macId !== paired()?.desktopId) await switchDesktop(macId);
-      else await refresh();
+      const { address } = (await rpc("term.new", { space: sp.id }, 15_000)) as { address: string };
+      await refresh();
       props.onOpenTerm(address, "term.new");
     } catch (e: any) {
       problem.set(e.message || "新建终端失败");
@@ -80,10 +76,7 @@ export function HomeShell(props: {
     }
   }
 
-  const emptyText = computed(() => {
-    if (macs().some((m) => m.status === "ready")) return "暂无终端";
-    return STATUS_TEXT[status()] ?? "连接中…";
-  });
+  const emptyText = computed(() => (status() === "ready" ? "暂无终端" : STATUS_TEXT[status()] ?? "连接中…"));
 
   return (
     <NavPage title="收件箱" headerVisible={false}>
@@ -110,17 +103,21 @@ export function HomeShell(props: {
         <Scroll class="flex-1" contentStyle={{ paddingBottom: safeArea().bottom + 24 }}>
           <View class="gap-1.5 px-5 pt-1 pb-2">
             <Text class="text-[32px] font-bold tracking-[-0.02em] text-foreground" role="header">收件箱</Text>
-            {view().down.map((line) => (
-              <View class="flex-row items-center gap-1.5" testID="mac-down">
-                <Icon src={wifiOffIcon} size={14} class="tint-muted-foreground" />
-                <Text class="text-[14px] text-muted-foreground" style={{ numberOfLines: 1 }}>{line}</Text>
-              </View>
-            ))}
-            {problem() ? <Text class="text-[14px] text-bad" style={{ numberOfLines: 2 }}>{problem()}</Text> : null}
+            <View class="flex-row items-center gap-1.5" testID="mac-line">
+              {line().state === "busy" ? (
+                <Spinner size={14} />
+              ) : (
+                <Icon src={line().state === "up" ? wifiIcon : wifiOffIcon} size={14} class={line().state === "up" ? "tint-ok" : "tint-muted-foreground"} />
+              )}
+              <Text class="flex-1 text-[14px] text-muted-foreground" style={{ numberOfLines: 1 }}>{line().text}</Text>
+            </View>
+            {problem() && status() !== "error" ? (
+              <Text class="text-[14px] text-bad" style={{ numberOfLines: 2 }}>{problem()}</Text>
+            ) : null}
           </View>
 
-          {view().groups.length ? (
-            view().groups.map((g) => (
+          {view().length ? (
+            view().map((g) => (
               <View>
                 <SectionHeader title={g.title} count={g.rows.length} />
                 <ListCard>
@@ -133,13 +130,12 @@ export function HomeShell(props: {
                         note={row.note}
                         noteTone={row.badge?.tone ?? "muted"}
                         where={row.where}
-                        mac={manyMacs() ? row.mac : undefined}
                         term={row.term}
                         badge={row.badge}
                         mark={g.id === "done" ? "unread" : g.id === "working" ? "working" : null}
                         time={row.time}
                         onPress={() => openRow(row)}
-                        testID={`row-${row.key}`}
+                        testID={`row-${row.term.address}`}
                       />
                     </View>
                   ))}
@@ -157,22 +153,17 @@ export function HomeShell(props: {
           open={newTermOpen()}
           onClose={() => newTermOpen.set(false)}
           title="新建终端"
-          detents={fitDetent(newTermSpaces().length, manyMacs() ? 58 : 50)}
+          detents={fitDetent(newTermSpaces().length, 50)}
         >
           <Scroll class="flex-1" contentClass="pb-8">
             {newTermSpaces().map((s) => (
               <Button
-                onPress={() => createTerminalIn(s.macId, s.space)}
-                class={`${manyMacs() ? "min-h-[58px]" : "min-h-[50px]"} flex-row items-center gap-3 px-5 active:bg-secondary/60`}
-                testID={`add-${s.macId}-${s.space.id}`}
+                onPress={() => createTerminalIn(s.space)}
+                class="min-h-[50px] flex-row items-center gap-3 px-5 active:bg-secondary/60"
+                testID={`add-${s.space.id}`}
               >
                 <MonogramBadge label={s.name} />
-                <View class="min-w-0 flex-1 gap-0.5">
-                  <Text class="text-[16.5px] text-foreground" style={{ numberOfLines: 1 }}>{s.name}</Text>
-                  {manyMacs() ? (
-                    <Text class="text-[13px] text-muted-foreground" style={{ numberOfLines: 1 }}>{s.mac}</Text>
-                  ) : null}
-                </View>
+                <Text class="min-w-0 flex-1 text-[16.5px] text-foreground" style={{ numberOfLines: 1 }}>{s.name}</Text>
               </Button>
             ))}
           </Scroll>

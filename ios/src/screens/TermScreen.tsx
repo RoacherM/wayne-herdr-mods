@@ -13,7 +13,7 @@ import { agentKeys } from "../../../app/src/agent-keys.js";
 import { safeHttpUrl } from "../../../app/src/term-select.js";
 import { enqueue, termSession } from "../../../app/src/term-session.js";
 import {
-  base, GlassCapsule, GlassCircle, glassFallbackClass, glassStyle, Icon, spaceName, tapHaptic,
+  base, GlassCapsule, GlassCircle, glassFallbackClass, glassStyle, Icon, spaceName, Spinner, tapHaptic,
 } from "../ui/controls";
 import { FilesSheet } from "./FilesSheet";
 import checkIcon from "../../assets/check.svg";
@@ -26,7 +26,6 @@ import micIcon from "../../assets/mic.svg";
 import pasteIcon from "../../assets/paste.svg";
 import photoIcon from "../../assets/photo.svg";
 import plusIcon from "../../assets/plus.svg";
-import spinnerIcon from "../../assets/spinner.svg";
 import xIcon from "../../assets/x.svg";
 
 const KEYBAR_FRONT: [string, string][] = [
@@ -698,7 +697,7 @@ export function TermScreen(props: {
           <If when={floatingStatus()}>
             {(st) => (
               <GlassCapsule tone="term" class="h-9 gap-2 px-4">
-                {st().spin ? <Icon src={spinnerIcon} size={15} class="tint-term-muted" /> : null}
+                {st().spin ? <Spinner size={15} tone="term" /> : null}
                 <Text class="text-[13.5px] font-medium text-term-fg" style={{ numberOfLines: 1 }}>
                   {st().text}
                 </Text>
@@ -748,7 +747,7 @@ export function TermScreen(props: {
 
           <If when={voiceState() === "busy"}>
             <GlassCapsule tone="term" class="w-full items-center justify-center gap-2 px-4" style={{ height: 48 }}>
-              <Icon src={spinnerIcon} size={16} class="tint-term-muted" />
+              <Spinner size={16} tone="term" />
               <Text class="text-[14px] font-medium text-term-muted">识别中…</Text>
             </GlassCapsule>
           </If>
