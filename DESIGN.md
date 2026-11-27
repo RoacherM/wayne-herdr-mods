@@ -146,7 +146,8 @@ Herdr.app 0.1.18 原生 `main` 布局已经自带 `files` 文件树与 `changes`
 
 手机上的程序图标和 Herdr.app 侧栏、标签栏一样，新的 agent 不用在这里一个个加。
 
-- 宿主（`host/terminals.js`）读取 `~/.config/herdr-app/shared.json`（按修改时间缓存，`watchFile` 2 秒一查）里 Herdr.app 内置 `new-menu` 缓存的 agent 表（`shared("new-menu.agents")` 的 `run` → `key`，`icon`、`tint`），以及 `programs.json`、`ALIASES` 和 `icons/<key>.svg`（也兼容旧端可能写入的 `shared("wayne-herdr-mods.programs")`）；手机直接使用宿主发来的 `icons`。
+- 宿主（`host/terminals.js`）读取 `~/.config/herdr-app/shared.json`（按修改时间缓存，`watchFile` 2 秒一查）里 Herdr.app 内置 `new-menu` 缓存的 agent 表（`shared("new-menu.agents")` 的 `run` → `key`，`icon`、`tint`），以及 `programs.json`、`ALIASES` 和 `icons/<key>.svg`；手机直接使用宿主发来的 `icons`。图标 key 只按终端现在跑的程序算（agent 报的 `app`，否则前台程序）。
+- 不读 `shared("wayne-herdr-mods.programs")`：那是旧 `my-tabs` 按终端地址写的图标表，2026-11-26 移除 `my-tabs` 后没人再更新，却还留在 `shared.json` 里。旧宿主让它优先于前台程序，于是当时还是 shell 的终端，后来跑上 agy 也一直显示 `>_`（2026-11-27 MacBook Pro 的 iPhone 截图：「antigravity」一行配终端图标）。测试：`test/terminals.test.mjs`「a terminal's icon is what runs in it now」。
 - 前台是 shell 时一律是 shell 图标，不管上次报过什么（见上面「agent 退出后的图标」）。
 - Herdr 不认识的 agent（droid、devin、dim，2026-11-09）走 Herdr 自己的扩展点 `programs.json`：仓库带 `herdr-app/programs.json` 和 `herdr-app/agent-icons/`，`install` 把我们的 key 合并进用户的 `programs.json`（用户自己的项和其它字段不动；文件不是合法 JSON 就原样留着，stderr 提醒一次）。图标来自 ACP agent registry（`https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json`，2026-11-09）。`run` 还让它们进 Herdr 的「+」菜单。Herdr 认了 key 后，侧栏、标签栏、手机和 iOS 都自动跟上。加新 agent：把它的 ACP svg 放进 `herdr-app/agent-icons/`、`programs.json` 加一项，`install` 后再跑 `node ios/build-term.mjs`。
 - 终端页顶栏中间显示这个图标，不再显示 agent 的名字（名字只给读屏，`aria-label`）。图标 key 变了才换（列表刷新很频繁）。测法：`dev/fake-desktop.mjs` + 无头 iPhone 打开 claude 和 zsh 终端，顶栏分别是 Claude 图标和终端图标（2026-11-06）。

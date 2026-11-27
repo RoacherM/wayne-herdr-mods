@@ -151,9 +151,9 @@ export function createTerminals({ coreOptions = {}, log = () => {}, onChange = (
   }
 
   const loadIcon = createIconLoader(APP_HOME);
-  // Herdr.app's own answer per terminal (DESIGN.md「图标跟着 Herdr.app」): re-read when shared.json changes.
+  // Herdr.app's agent table (DESIGN.md「图标跟着 Herdr.app」): re-read when shared.json changes.
   const sharedFile = join(APP_HOME, 'shared.json');
-  let herdr = { mtime: -1, value: readHerdrPrograms(null), seen: '{}' };
+  let herdr = { mtime: -1, value: readHerdrPrograms(null), seen: JSON.stringify(readHerdrPrograms(null)) };
   const herdrNow = () => {
     try {
       const { mtimeMs } = statSync(sharedFile);
@@ -162,7 +162,7 @@ export function createTerminals({ coreOptions = {}, log = () => {}, onChange = (
     return herdr.value;
   };
   watchFile(sharedFile, { interval: 2000 }, () => {
-    const seen = JSON.stringify(herdrNow().byAddress);
+    const seen = JSON.stringify(herdrNow());
     if (seen !== herdr.seen) { herdr.seen = seen; changed(); }
   });
   connect();
@@ -226,20 +226,19 @@ export function programOf(fg) {
   return script.split('/').pop().replace(/\.(m?js|cjs|ts|py|rb|pl|php)$/, '') || fg.name;
 }
 
-const NO_HERDR = Object.freeze({ byAddress: {}, byKey: {}, byRun: {} });
+const NO_HERDR = Object.freeze({ byKey: {}, byRun: {} });
 const record = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
 
 /**
- * What Herdr.app says about programs, from its shared.json (parsed; null when unreadable):
- * - byAddress: its answer per terminal of this Mac, { t6: { key, icon, tint } } (our my-tabs writes it);
- * - byKey: icon file and tint per key, from those answers and its agent table (its new-menu caches it);
+ * What Herdr.app says about programs, from its shared.json (parsed; null when unreadable), out of the
+ * agent table its new-menu caches:
+ * - byKey: icon file and tint per key;
  * - byRun: the command an agent runs → its key (`agy` → `antigravity`).
+ * Not `wayne-herdr-mods.programs`: our old my-tabs wrote it per address until 2026-11-26 and nothing
+ * updates it since, so it names what ran there back then (DESIGN.md「图标跟着 Herdr.app」).
  */
 export function readHerdrPrograms(shared) {
-  const byAddress = {}, byKey = {}, byRun = {};
-  for (const [address, p] of Object.entries(record(record(shared)?.['wayne-herdr-mods.programs']) ?? {})) {
-    if (typeof p?.key === 'string') byAddress[address] = { key: p.key, icon: typeof p.icon === 'string' ? p.icon : null, tint: Boolean(p.tint) };
-  }
+  const byKey = {}, byRun = {};
   const table = record(shared)?.['new-menu.agents']?.[''];
   for (const a of Array.isArray(table) ? table : []) {
     if (typeof a?.key !== 'string') continue;
@@ -247,8 +246,7 @@ export function readHerdrPrograms(shared) {
     const cmd = Array.isArray(a.run) && typeof a.run[0] === 'string' ? a.run[0].split('/').pop().toLowerCase() : null;
     if (cmd && cmd !== a.key) byRun[cmd] = a.key;
   }
-  for (const p of Object.values(byAddress)) byKey[p.key] ??= { icon: p.icon, tint: p.tint };
-  return { byAddress, byKey, byRun };
+  return { byKey, byRun };
 }
 
 /** Program icon key as Herdr.app's sidebar resolves it: agent report first, else foreground program. */
@@ -308,7 +306,6 @@ export function project(t, herdr = NO_HERDR) {
   const program = programOf(t.foreground);
   // An agent's last report outlives it: with a shell back in front, the agent has exited.
   const app = SHELLS.has(program) ? null : status?.app || null;
-  const said = SHELLS.has(program) ? null : herdr.byAddress[t.address]?.key;
   return {
     address: t.address,
     name: t.name ?? null,
@@ -319,7 +316,7 @@ export function project(t, herdr = NO_HERDR) {
     cwd: t.foreground?.cwd ?? t.cwd ?? null,
     program,
     app,
-    icon: said || iconOf(app, program, herdr),
+    icon: iconOf(app, program, herdr),
     state: effectiveState(t), // idle | working | done | blocked | error | null (never reported)
     kind: status?.kind ?? null, // permission | question | auth (blocked only)
     msg: status?.msg || null,

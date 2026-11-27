@@ -70,22 +70,24 @@ test('project turns done into idle once herdr.seen reaches turn', () => {
   assert.equal(zeroTurnSeen.state, 'idle');
 });
 
-// What Herdr.app shares (~/.config/herdr-app/shared.json): its own answer per terminal, written by
-// our my-tabs, and its agent table, cached by its new-menu. The phone shows what Herdr shows, for
-// any agent Herdr knows now or later, with nothing to add by hand here.
+// What Herdr.app shares (~/.config/herdr-app/shared.json): its agent table, cached by its new-menu.
+// The phone shows what Herdr shows, for any agent Herdr knows now or later, with nothing to add by
+// hand here. `wayne-herdr-mods.programs` is what our old my-tabs wrote per address until 2026-11-26;
+// nothing updates it since, so it is left here only to prove it is ignored.
 const shared = {
-  'wayne-herdr-mods.programs': { t9: { key: 'qwen', icon: 'icons/qwen.svg', tint: true }, t25: { key: 'epi', icon: 'icons/epi.svg', tint: false } },
-  'new-menu.agents': { '': [{ key: 'newbot', icon: 'icons/newbot.svg', tint: false, run: ['newbot-cli'] }, { key: 'kiro', icon: 'icons/kiro.svg', tint: false, run: ['kiro-cli'] }] },
+  'wayne-herdr-mods.programs': { t6: { key: 'shell', icon: 'icons/shell.svg', tint: true }, t25: { key: 'epi', icon: 'icons/epi.svg', tint: false } },
+  'new-menu.agents': { '': [{ key: 'newbot', icon: 'icons/newbot.svg', tint: false, run: ['newbot-cli'] }, { key: 'kiro', icon: 'icons/kiro.svg', tint: false, run: ['kiro-cli'] }, { key: 'antigravity', icon: 'icons/antigravity.svg', tint: false, run: ['agy'] }] },
 };
 
-test('the phone takes the icon Herdr.app gives a terminal', () => {
+test("a terminal's icon is what runs in it now, not what the old my-tabs once wrote for its address", () => {
   const herdr = readHerdrPrograms(shared);
-  const p = project({ address: 't9', foreground: { name: 'qwen', argv: ['qwen'] }, status: { app: 'qwen-code', state: 'working' } }, herdr);
-  assert.equal(p.icon, 'qwen');
-  assert.deepEqual(herdr.byKey.qwen, { icon: 'icons/qwen.svg', tint: true });
+  // t6 was a shell when my-tabs last wrote; it runs Antigravity now (2026-11-27 iPhone screenshot: `>_` beside "antigravity").
+  const p = project({ address: 't6', foreground: { name: 'agy', argv: ['agy'] }, status: { app: 'antigravity', state: 'done' } }, herdr);
+  assert.equal(p.icon, 'antigravity');
+  assert.equal(project({ address: 't25', foreground: { name: 'agy', argv: ['agy'] } }, herdr).icon, 'antigravity');
 });
 
-test('a shell in front still wins over what Herdr.app last said', () => {
+test('a shell in front wins over the agent that last reported', () => {
   const herdr = readHerdrPrograms(shared);
   assert.equal(project({ address: 't25', foreground: { name: 'zsh', argv: ['zsh'] }, status: { app: 'epi', state: 'done' } }, herdr).icon, 'shell');
 });
@@ -100,7 +102,7 @@ test("without Herdr.app's answer, its agent table names a new agent's command", 
 test('a shared.json that cannot be read gives nothing, not an error', () => {
   for (const bad of [null, {}, { 'wayne-herdr-mods.programs': 'x', 'new-menu.agents': { '': 'y' } }]) {
     const herdr = readHerdrPrograms(bad);
-    assert.deepEqual(herdr.byAddress, {});
+    assert.deepEqual(herdr.byKey, {});
     assert.equal(project({ address: 't1', foreground: { name: 'claude', argv: ['claude'] } }, herdr).icon, 'claude');
   }
 });
