@@ -1,4 +1,4 @@
-import { cleanup, Clipboard, computed, effect, host, Keyboard, keyboardFrame, lifecycle, Picker, safeArea, Scroll, signal, Text, View, WebView } from "nsh";
+import { cleanup, Clipboard, computed, effect, host, Keyboard, keyboardFrame, lifecycle, Picker, safeArea, Scroll, signal, Text, token, View, WebView } from "nsh";
 import type { InputRef, WebViewRef } from "nsh/types";
 import { Button, Input, NavPage, Popover } from "nsh/base";
 import {
@@ -13,9 +13,10 @@ import { agentKeys } from "../../../app/src/agent-keys.js";
 import { safeHttpUrl } from "../../../app/src/term-select.js";
 import { enqueue, termSession } from "../../../app/src/term-session.js";
 import {
-  base, GlassCapsule, GlassCircle, glassFallbackClass, glassStyle, Icon, spaceName, Spinner, tapHaptic,
+  base, GlassCapsule, GlassCircle, glassFallbackClass, glassStyle, Icon, spaceName, tapHaptic,
 } from "../ui/controls";
 import { FilesSheet } from "./FilesSheet";
+import { Spinner } from "@/components/ui/spinner";
 import checkIcon from "../../assets/check.svg";
 import chevronDownIcon from "../../assets/chevron-down.svg";
 import chevronIcon from "../../assets/chevron.svg";
@@ -356,12 +357,12 @@ export function TermScreen(props: {
       tapHaptic();
     } else if (m.t === "copy" && typeof m.text === "string" && m.text) {
       tapHaptic();
-      Clipboard.writeText(m.text).then(() => flashNotice("已复制", 1500)).catch(() => {});
+      Clipboard.writeText(m.text).then(() => flashNotice("Copied", 1500)).catch(() => {});
     } else if (m.t === "openUrl" && typeof m.url === "string") {
       const safe = safeHttpUrl(m.url);
       if (safe && host.available()) {
         tapHaptic();
-        host.call("url.open", { url: safe }).catch((err: any) => flashNotice(err?.message || "无法打开链接"));
+        host.call("url.open", { url: safe }).catch((err: any) => flashNotice(err?.message || "Can't open the link"));
       }
     } else if (m.t === "diag" && typeof m.ev === "string") {
       const { t: _t, ev, ...rest } = m;
@@ -391,7 +392,7 @@ export function TermScreen(props: {
       if (await Clipboard.hasImage()) {
         const img = await Clipboard.readImage();
         if (img?.url) {
-          uploading.set("剪贴板图片");
+          uploading.set("clipboard image");
           const res = await fetch(img.url);
           const blob = await res.blob();
           const path = await sendImage(blob, address, "clipboard.png");
@@ -402,13 +403,13 @@ export function TermScreen(props: {
         }
       }
       const txt = await Clipboard.readText();
-      if (!txt) { flashNotice("剪贴板是空的"); return; }
+      if (!txt) { flashNotice("Clipboard is empty"); return; }
       tapHaptic();
       line.commit();
       sync();
       out(pasteText(txt.replace(/\r\n?/g, "\n")));
     } catch (e: any) {
-      flashNotice(`粘贴失败：${e.message}`);
+      flashNotice(`Paste failed: ${e.message}`);
     } finally {
       uploading.set("");
     }
@@ -456,7 +457,7 @@ export function TermScreen(props: {
     try {
       const got = await Picker.pickImages({ multiple: true, limit: 6, maxDimension: 2048, quality: 0.85 });
       for (const [i, g] of got.entries()) {
-        uploading.set(`图片 ${i + 1}/${got.length}`);
+        uploading.set(`image ${i + 1}/${got.length}`);
         const path = await sendImage(g.file, address);
         line.commit();
         sync();
@@ -464,7 +465,7 @@ export function TermScreen(props: {
         out(d, after);
       }
     } catch (e: any) {
-      flashNotice(`图片没发出去：${e.message}`);
+      flashNotice(`Image not sent: ${e.message}`);
     } finally {
       uploading.set("");
     }
@@ -475,9 +476,9 @@ export function TermScreen(props: {
       const got = await Picker.pickFiles({ multiple: true, limit: 6, maxSize: 8 * 1024 * 1024 });
       const usable = got.filter((f) => f.status === "read" && f.file);
       const tooBig = got.filter((f) => f.status === "tooLarge");
-      if (tooBig.length) flashNotice(`${tooBig[0].name} 超过 8 MB 上限`, 2600);
+      if (tooBig.length) flashNotice(`${tooBig[0].name} is over 8 MB`, 2600);
       for (const [i, item] of usable.entries()) {
-        uploading.set(`文件 ${i + 1}/${usable.length}`);
+        uploading.set(`file ${i + 1}/${usable.length}`);
         const path = await sendFile(item.file!, address, item.name);
         line.commit();
         sync();
@@ -485,7 +486,7 @@ export function TermScreen(props: {
         out(d, after);
       }
     } catch (e: any) {
-      flashNotice(`文件没发出去：${e.message}`);
+      flashNotice(`File not sent: ${e.message}`);
     } finally {
       uploading.set("");
     }
@@ -495,7 +496,7 @@ export function TermScreen(props: {
   async function startVoice() {
     if (voiceState()) return;
     if (!host.available() || !info()?.voice) {
-      flashNotice(info()?.voice ? "当前环境不支持录音" : "Mac 未配置语音 Key");
+      flashNotice(info()?.voice ? "Recording isn't supported here" : "No voice key on the Mac");
       return;
     }
     if (kbdOpen()) Keyboard.dismiss();
@@ -534,7 +535,7 @@ export function TermScreen(props: {
       if (gen === voiceGen) {
         clearVoiceTimers();
         voiceState.set("");
-        flashNotice(err?.message || "录音启动失败");
+        flashNotice(err?.message || "Couldn't start recording");
       }
     }
   }
@@ -559,7 +560,7 @@ export function TermScreen(props: {
       const res = await host.call<{ data: string; mime: string }>("voice.stop");
       if (disposed || gen !== voiceGen) return;
       if (!res?.data) {
-        flashNotice("没录到声音");
+        flashNotice("Didn't hear anything");
         return;
       }
       const { text } = await transcribeAudio(res.data, res.mime || "audio/mp4", address);
@@ -570,10 +571,10 @@ export function TermScreen(props: {
         line.set(line.value + sep + text);
         sync();
       } else {
-        flashNotice("没听清");
+        flashNotice("Didn't catch that");
       }
     } catch (err: any) {
-      if (!disposed && gen === voiceGen) flashNotice(`识别失败：${err.message}`);
+      if (!disposed && gen === voiceGen) flashNotice(`Couldn't transcribe: ${err.message}`);
     } finally {
       if (!disposed && gen === voiceGen) {
         voiceState.set("");
@@ -605,8 +606,8 @@ export function TermScreen(props: {
   });
 
   const floatingStatus = computed(() => {
-    if (uploading()) return { text: `上传${uploading()}…`, spin: true };
-    if (status() !== "ready") return { text: `重连 ${macName()}…`, spin: true };
+    if (uploading()) return { text: `Uploading ${uploading()}…`, spin: true };
+    if (status() !== "ready") return { text: `Reconnecting to ${macName()}…`, spin: true };
     if (notice()) return { text: notice(), spin: false };
     return null;
   });
@@ -623,7 +624,7 @@ export function TermScreen(props: {
             onPress={() => { tapHaptic(); props.onBack(); }}
             size={42}
             tone="term"
-            accessibilityLabel="返回"
+            accessibilityLabel="Back"
             testID="term-back"
           >
             <View style={{ rotate: "180deg" }}>
@@ -644,7 +645,7 @@ export function TermScreen(props: {
             onPress={() => { tapHaptic(); filesOpen.set(true); }}
             size={42}
             tone="term"
-            accessibilityLabel="文件"
+            accessibilityLabel="Files"
             testID="term-files"
           >
             <Icon src={folderOutlineIcon} size={20} class="tint-term-fg" />
@@ -680,7 +681,7 @@ export function TermScreen(props: {
                 onPress={() => post({ t: "toLatest" })}
                 size={38}
                 tone="term"
-                accessibilityLabel="回到最新"
+                accessibilityLabel="Jump to latest"
                 testID="to-latest"
               >
                 <Icon src={downIcon} size={18} class="tint-term-fg" />
@@ -697,7 +698,7 @@ export function TermScreen(props: {
           <If when={floatingStatus()}>
             {(st) => (
               <GlassCapsule tone="term" class="h-9 gap-2 px-4">
-                {st().spin ? <Spinner size={15} tone="term" /> : null}
+                {st().spin ? <Spinner side={15} tint={token("term-muted")} /> : null}
                 <Text class="text-[13.5px] font-medium text-term-fg" style={{ numberOfLines: 1 }}>
                   {st().text}
                 </Text>
@@ -711,7 +712,7 @@ export function TermScreen(props: {
               <Button
                 onPress={cancelVoice}
                 class="h-[36px] w-[36px] items-center justify-center rounded-full transition-transform duration-150 active:scale-95 active:bg-term-key-press"
-                accessibilityLabel="取消录音"
+                accessibilityLabel="Cancel recording"
                 testID="voice-cancel"
               >
                 <Icon src={xIcon} size={17} class="tint-term-fg" />
@@ -736,19 +737,19 @@ export function TermScreen(props: {
               <Button
                 onPress={confirmVoice}
                 disabled={voiceState() !== "rec"}
-                class="h-[34px] w-[34px] items-center justify-center rounded-full bg-accent transition-transform duration-150 active:scale-95 disabled:opacity-50"
-                accessibilityLabel="完成录音"
+                class="h-[34px] w-[34px] items-center justify-center rounded-full bg-primary transition-transform duration-150 active:scale-95 disabled:opacity-50"
+                accessibilityLabel="Done recording"
                 testID="voice-confirm"
               >
-                <Icon src={checkIcon} size={17} class="tint-accent-foreground" />
+                <Icon src={checkIcon} size={17} class="tint-primary-foreground" />
               </Button>
             </GlassCapsule>
           </If>
 
           <If when={voiceState() === "busy"}>
             <GlassCapsule tone="term" class="w-full items-center justify-center gap-2 px-4" style={{ height: 48 }}>
-              <Spinner size={16} tone="term" />
-              <Text class="text-[14px] font-medium text-term-muted">识别中…</Text>
+              <Spinner side={16} tint={token("term-muted")} />
+              <Text class="text-[14px] font-medium text-term-muted">Transcribing…</Text>
             </GlassCapsule>
           </If>
 
@@ -771,7 +772,7 @@ export function TermScreen(props: {
                 popupEndingClass="opacity-0 scale-95"
                 trigger={
                   <View
-                    accessibilityLabel="添加"
+                    accessibilityLabel="Add"
                     testID="pick"
                     class="h-[34px] w-[34px] items-center justify-center rounded-full active:bg-term-key-press"
                   >
@@ -784,28 +785,28 @@ export function TermScreen(props: {
                     onPress={() => { attachOpen.set(false); tapHaptic(); pickFiles(); }}
                     class="min-h-[48px] flex-row items-center gap-3.5 px-5 active:bg-term-key"
                     testID="attach-files"
-                    accessibilityLabel="选择文件"
+                    accessibilityLabel="Choose file"
                   >
                     <Icon src={folderOutlineIcon} size={19} class="tint-term-fg" />
-                    <Text class="text-[16px] font-medium text-term-fg">选择文件</Text>
+                    <Text class="text-[16px] font-medium text-term-fg">Choose file</Text>
                   </Button>
                   <Button
                     onPress={() => { attachOpen.set(false); tapHaptic(); pick(); }}
                     class="min-h-[48px] flex-row items-center gap-3.5 px-5 active:bg-term-key"
                     testID="attach-photo"
-                    accessibilityLabel="照片图库"
+                    accessibilityLabel="Photo library"
                   >
                     <Icon src={photoIcon} size={19} class="tint-term-fg" />
-                    <Text class="text-[16px] font-medium text-term-fg">照片图库</Text>
+                    <Text class="text-[16px] font-medium text-term-fg">Photo library</Text>
                   </Button>
                   <Button
                     onPress={() => { attachOpen.set(false); tapHaptic(); pasteFromClipboard(); }}
                     class="min-h-[48px] flex-row items-center gap-3.5 px-5 active:bg-term-key"
                     testID="attach-paste"
-                    accessibilityLabel="粘贴剪贴板"
+                    accessibilityLabel="Paste clipboard"
                   >
                     <Icon src={pasteIcon} size={19} class="tint-term-fg" />
-                    <Text class="text-[16px] font-medium text-term-fg">粘贴剪贴板</Text>
+                    <Text class="text-[16px] font-medium text-term-fg">Paste clipboard</Text>
                   </Button>
                 </View>
               </Popover>
@@ -860,7 +861,7 @@ export function TermScreen(props: {
                 onPress={startVoice}
                 class="h-[34px] w-[34px] items-center justify-center rounded-full transition-transform duration-150 active:scale-95 active:bg-term-key-press"
                 testID="voice"
-                accessibilityLabel="语音输入"
+                accessibilityLabel="Voice input"
               >
                 <Icon src={micIcon} size={18} class={voiceOk() ? "tint-term-fg" : "tint-term-muted"} />
               </Button>
@@ -875,7 +876,7 @@ export function TermScreen(props: {
                   kbdOpen() ? "bg-term-fg" : "bg-term-key"
                 }`}
                 testID="kbd-toggle"
-                accessibilityLabel={kbdOpen() ? "收起键盘" : "键盘"}
+                accessibilityLabel={kbdOpen() ? "Hide keyboard" : "Keyboard"}
               >
                 <Icon
                   src={kbdOpen() ? chevronDownIcon : kbdIcon}
@@ -903,7 +904,7 @@ export function TermScreen(props: {
             onBlur={() => focused.set(false)}
             class="pointer-events-none absolute bottom-0 left-1/2 h-px w-px opacity-0"
             testID="composer"
-            accessibilityLabel="输入到终端"
+            accessibilityLabel="Type to terminal"
           />
         </View>
 

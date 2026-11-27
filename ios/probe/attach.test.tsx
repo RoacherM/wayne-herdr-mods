@@ -6,10 +6,10 @@ const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
 
 test("image → [Image #1] in Claude Code", async () => {
   const app = await open("../App.tsx", { network: "live" });
-  await app.waitFor("text:herdr 远程");
+  await app.waitFor("id:pair-link", { timeout: 15000 });
   await app.paste("id:pair-link", { text: cfg.link });
-  await app.press("role:button[配对]");
-  await app.waitFor("text:已连接", { timeout: 20000 });
+  await app.submit("id:pair-link");
+  await app.waitFor("id:new-term", { timeout: 20000 });
   await app.press("text:zsh >> nth=0");
   await app.waitFor("id:composer");
   await app.wait(1500);

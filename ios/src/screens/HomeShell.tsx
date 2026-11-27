@@ -1,26 +1,31 @@
-// The first screen: the current Mac's terminals, grouped by what they need from you
-// (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」). ✎ opens a new terminal, ⚙ pushes Settings, where
-// the Mac is changed.
+// The home screen (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」): a dock with two tabs. 会话: a card
+// per paired Mac across the top, and under it the chosen Mac's terminals, grouped by what they need from
+// you; ✎ opens a new terminal there. 设置: SettingsTab.
 import { computed, effect, lifecycle, safeArea, Scroll, signal, Text, View } from "nsh";
-import { Button, NavPage } from "nsh/base";
+import { NavPage } from "nsh/base";
 import {
-  consumePendingNotificationTap, info, list, paired, problem, refresh, refreshNotifyStatus, rpc, status,
-  switchDesktop, type Space,
+  consumePendingNotificationTap, desktops, list, lists, macStatuses, paired, problem, refresh, refreshNotifyStatus,
+  rpc, status, switchDesktop, type Space,
 } from "../conn";
-import { inbox, macLine, type InboxRow, spaceName } from "../inbox";
-import {
-  BottomSheet, CardDivider, fitDetent, GlassCircle, Icon, ListCard, MonogramBadge, SectionHeader, SessionRow,
-  Spinner, STATUS_TEXT, tapHaptic,
-} from "../ui/controls";
-import composeIcon from "../../assets/compose.svg";
-import gearIcon from "../../assets/gear.svg";
-import wifiIcon from "../../assets/wifi.svg";
-import wifiOffIcon from "../../assets/wifi-off.svg";
+import { emptyText, inbox, macIcon, needsCount, shortName, type InboxRow, spaceName } from "../inbox";
+import { BottomSheet, fitDetent, GlassCapsule, GlassCircle, tapHaptic } from "../ui/controls";
+import { DockTab, MacCard, SessionRow, SpaceAvatar } from "../ui/home";
+import { EDGE, ListGroup, ListRow, PageTitle } from "../ui/list";
+import { type AppearancePref, SettingsTab } from "./SettingsScreen";
+import { Laptop, MessageSquare, Monitor, Settings, SquarePen } from "lucide";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Icon } from "@/lib/ui/icons";
+import { density } from "@/lib/ui/surface";
+import { colors, font } from "@/lib/ui/theme";
+
+const MAC_ICON = { laptop: Laptop, desktop: Monitor };
 
 export function HomeShell(props: {
   onOpenTerm: (address: string, reason?: string) => void;
-  onOpenSettings: () => void;
+  appearance: () => AppearancePref;
+  onChangeAppearance: (next: AppearancePref) => void;
 }) {
+  const tab = signal<"sessions" | "settings">("sessions");
   const newTermOpen = signal<boolean>(false);
   const creating = signal<boolean>(false);
 
@@ -42,12 +47,27 @@ export function HomeShell(props: {
   checkNotificationTap();
 
   const view = computed(() => inbox(list()));
-  const line = computed(() => macLine({
-    name: paired()?.desktopName ?? info()?.desktopName ?? "Mac",
-    status: status(),
-    core: list().core,
-    problem: problem(),
-  }));
+
+  /**
+   * A card per paired Mac: the chosen one's state from the active link, the others' from their background
+   * links. In name order, so a card stays put when it is chosen (switching moves the Mac to the front of
+   * `desktops`).
+   */
+  const macs = computed(() => desktops().map((d) => {
+    const active = d.desktopId === paired()?.desktopId;
+    const st = active ? status() : macStatuses()[d.desktopId];
+    const l = active ? list() : lists()[d.desktopId];
+    const name = d.desktopName || "Mac";
+    return {
+      id: d.desktopId,
+      full: name,
+      name: shortName(name),
+      icon: MAC_ICON[macIcon(name)],
+      active,
+      up: st === "ready" && (!l?.core || l.core === "online"),
+      needs: needsCount(l),
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name)));
 
   /** The workspaces a new terminal can go in. */
   const newTermSpaces = computed(() => {
@@ -60,6 +80,11 @@ export function HomeShell(props: {
     props.onOpenTerm(row.term.address, "row");
   }
 
+  function pickMac(id: string) {
+    tapHaptic();
+    switchDesktop(id);
+  }
+
   async function createTerminalIn(sp: Space) {
     if (creating()) return;
     creating.set(true);
@@ -70,61 +95,62 @@ export function HomeShell(props: {
       await refresh();
       props.onOpenTerm(address, "term.new");
     } catch (e: any) {
-      problem.set(e.message || "新建终端失败");
+      problem.set(e.message || "Couldn't open a new terminal");
     } finally {
       creating.set(false);
     }
   }
 
-  const emptyText = computed(() => (status() === "ready" ? "暂无终端" : STATUS_TEXT[status()] ?? "连接中…"));
+  const empty = computed(() => emptyText({ status: status(), core: list().core, problem: problem() }));
 
   return (
-    <NavPage title="收件箱" headerVisible={false}>
+    <NavPage title="Sessions" headerVisible={false}>
       <View class="relative flex-1 bg-background pt-[env(safe-area-inset-top)]">
-        <View class="flex-row items-center justify-end gap-3 pt-2 pr-4 pl-5">
-          <GlassCircle
-            onPress={() => { tapHaptic(); newTermOpen.set(true); }}
-            size={44}
-            accessibilityLabel="新建终端"
-            testID="new-term"
-          >
-            <Icon src={composeIcon} size={20} class="tint-foreground" />
-          </GlassCircle>
-          <GlassCircle
-            onPress={() => { tapHaptic(); props.onOpenSettings(); }}
-            size={44}
-            accessibilityLabel="设置"
-            testID="settings"
-          >
-            <Icon src={gearIcon} size={20} class="tint-foreground" />
-          </GlassCircle>
-        </View>
-
-        <Scroll class="flex-1" contentStyle={{ paddingBottom: safeArea().bottom + 24 }}>
-          <View class="gap-1.5 px-5 pt-1 pb-2">
-            <Text class="text-[32px] font-bold tracking-[-0.02em] text-foreground" role="header">收件箱</Text>
-            <View class="flex-row items-center gap-1.5" testID="mac-line">
-              {line().state === "busy" ? (
-                <Spinner size={14} />
-              ) : (
-                <Icon src={line().state === "up" ? wifiIcon : wifiOffIcon} size={14} class={line().state === "up" ? "tint-ok" : "tint-muted-foreground"} />
-              )}
-              <Text class="flex-1 text-[14px] text-muted-foreground" style={{ numberOfLines: 1 }}>{line().text}</Text>
+        <If when={tab() === "sessions"}>
+          <View class="flex-1">
+            <View class="flex-row items-center justify-end pt-2 pr-4 pl-5">
+              <GlassCircle
+                onPress={() => { tapHaptic(); newTermOpen.set(true); }}
+                size={44}
+                accessibilityLabel="New terminal"
+                testID="new-term"
+              >
+                <Icon icon={SquarePen} size={20} tint={colors.foreground} />
+              </GlassCircle>
             </View>
-            {problem() && status() !== "error" ? (
-              <Text class="text-[14px] text-bad" style={{ numberOfLines: 2 }}>{problem()}</Text>
-            ) : null}
-          </View>
 
-          {view().length ? (
-            view().map((g) => (
-              <View>
-                <SectionHeader title={g.title} count={g.rows.length} />
-                <ListCard>
-                  {g.rows.map((row, i) => (
-                    <View>
-                      {i > 0 ? <CardDivider /> : null}
+            <Scroll class="flex-1" contentStyle={{ paddingBottom: safeArea().bottom + 104 }}>
+              <PageTitle>Sessions</PageTitle>
+
+              <Scroll horizontal class="pt-3.5 pb-1" contentClass="flex-row gap-2.5 px-4">
+                {macs().map((m) => (
+                  <MacCard
+                    name={m.name}
+                    icon={m.icon}
+                    up={m.up}
+                    needs={m.needs}
+                    active={m.active}
+                    onPress={() => pickMac(m.id)}
+                    accessibilityLabel={[m.full, m.up ? "online" : "offline", m.needs ? `${m.needs} need you` : ""].filter(Boolean).join(", ")}
+                    testID={`mac-card-${m.id}`}
+                  />
+                ))}
+              </Scroll>
+
+              {problem() && status() !== "error" ? (
+                <Text
+                  style={{ paddingHorizontal: EDGE + 4, paddingTop: 8, fontSize: font.size("detail"), color: colors.destructive, numberOfLines: 2 }}
+                >
+                  {problem()}
+                </Text>
+              ) : null}
+
+              {view().length ? (
+                view().map((g) => (
+                  <ListGroup title={g.title} count={g.rows.length}>
+                    {g.rows.map((row, i) => (
                       <SessionRow
+                        first={i === 0}
                         avatar={row.spaceTitle}
                         title={row.title}
                         note={row.note}
@@ -137,34 +163,58 @@ export function HomeShell(props: {
                         onPress={() => openRow(row)}
                         testID={`row-${row.term.address}`}
                       />
-                    </View>
-                  ))}
-                </ListCard>
-              </View>
-            ))
-          ) : (
-            <View class="items-center justify-center gap-2 py-20">
-              <Text class="text-[15px] text-muted-foreground">{emptyText()}</Text>
-            </View>
-          )}
-        </Scroll>
+                    ))}
+                  </ListGroup>
+                ))
+              ) : (
+                <Empty style={{ paddingTop: 80 }}>
+                  <EmptyHeader>
+                    <EmptyTitle style={{ color: colors.mutedForeground }}>{empty()}</EmptyTitle>
+                  </EmptyHeader>
+                </Empty>
+              )}
+            </Scroll>
+          </View>
+        </If>
+
+        <If when={tab() === "settings"}>
+          <SettingsTab appearance={props.appearance} onChangeAppearance={props.onChangeAppearance} />
+        </If>
+
+        <View class="absolute right-0 left-0 items-center" style={{ bottom: safeArea().bottom + 10 }}>
+          <GlassCapsule class="h-[62px] w-[208px] gap-1 p-[5px]">
+            <DockTab
+              icon={MessageSquare}
+              label="Sessions"
+              active={tab() === "sessions"}
+              onPress={() => { tapHaptic(); tab.set("sessions"); }}
+              testID="tab-sessions"
+            />
+            <DockTab
+              icon={Settings}
+              label="Settings"
+              active={tab() === "settings"}
+              onPress={() => { tapHaptic(); refreshNotifyStatus(); tab.set("settings"); }}
+              testID="settings"
+            />
+          </GlassCapsule>
+        </View>
 
         <BottomSheet
           open={newTermOpen()}
           onClose={() => newTermOpen.set(false)}
-          title="新建终端"
+          title="New terminal"
           detents={fitDetent(newTermSpaces().length, 50)}
         >
-          <Scroll class="flex-1" contentClass="pb-8">
-            {newTermSpaces().map((s) => (
-              <Button
+          <Scroll class="flex-1" contentStyle={{ paddingHorizontal: density.pad + 4, paddingBottom: 32 }}>
+            {newTermSpaces().map((s, i) => (
+              <ListRow
+                first={i === 0}
+                leading={<SpaceAvatar name={s.name} side={32} />}
+                label={s.name}
                 onPress={() => createTerminalIn(s.space)}
-                class="min-h-[50px] flex-row items-center gap-3 px-5 active:bg-secondary/60"
                 testID={`add-${s.space.id}`}
-              >
-                <MonogramBadge label={s.name} />
-                <Text class="min-w-0 flex-1 text-[16.5px] text-foreground" style={{ numberOfLines: 1 }}>{s.name}</Text>
-              </Button>
+              />
             ))}
           </Scroll>
         </BottomSheet>

@@ -15,7 +15,7 @@ test("list sheets reach their last row", async () => {
   await app.waitFor("id:new-term", { timeout: 20000 });
   await app.wait(1500);
   await app.screenshot("/tmp/shots/home.png");
-  for (let i = 0; i < 4; i++) await app.scroll("text:收件箱", 700);
+  for (let i = 0; i < 4; i++) await app.scroll("text:Sessions", 700);
   await app.wait(600);
   await app.screenshot("/tmp/shots/home-end.png");
 
@@ -36,7 +36,7 @@ test("list sheets reach their last row", async () => {
   await app.press("id:appearance-light");
   await app.wait(900);
   await app.screenshot("/tmp/shots/settings-light.png");
-  await app.press("id:settings-back");
+  await app.press("id:tab-sessions");
   await app.wait(800);
   await app.screenshot("/tmp/shots/home-light.png");
   await app.press("id:settings");

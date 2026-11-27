@@ -32,9 +32,9 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Herdr
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: 按住说话时录音，转成文字输入到终端。
-        INFOPLIST_KEY_NSCameraUsageDescription: 扫描 Mac 上的配对二维码。
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: 连接同一局域网下的 Mac，加速终端同步。
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Records while you hold to talk, and types the words into the terminal.
+        INFOPLIST_KEY_NSCameraUsageDescription: Scans the pairing QR code on your Mac.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Connects to your Mac on the same network for faster terminal sync.
     info:
       path: Sources/Info.plist
       properties:

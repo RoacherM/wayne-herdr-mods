@@ -35,14 +35,14 @@
 export const RETRY_MS = 800;
 export const QUEUE_MAX = 256; // inputs held while the stream is down; more are not kept
 export const NOTICE = {
-  lost: '连接断开，正在重连…',
-  held: '连接断开，正在重连…（刚输入的内容重连后发出）',
-  pressLost: '连接断开，正在重连…（刚按的键没有发出）',
-  pressEarly: '终端还在打开，刚按的键没有发出',
-  exited: (code) => `程序已退出${code !== null && code !== undefined ? `（${code}）` : ''}`,
-  dropped: (n) => `有 ${n} 次输入没发出去`,
-  cannotOpen: (message) => `打不开：${message}`,
-  replaced: '这个终端在别的页面打开了', // this phone opened more than MAX_STREAMS (host/phones.js): the oldest gave way
+  lost: 'Connection lost. Reconnecting…',
+  held: 'Connection lost. Reconnecting… (what you typed goes out after)',
+  pressLost: 'Connection lost. Reconnecting… (that key was not sent)',
+  pressEarly: 'Terminal is still opening; that key was not sent',
+  exited: (code) => `Program exited${code !== null && code !== undefined ? ` (${code})` : ''}`,
+  dropped: (n) => `${n} input${n === 1 ? '' : 's'} not sent`,
+  cannotOpen: (message) => `Can't open: ${message}`,
+  replaced: 'This terminal was opened on another page', // this phone opened more than MAX_STREAMS (host/phones.js): the oldest gave way
 };
 
 /**

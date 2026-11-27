@@ -38,7 +38,7 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
       totalLines: allLines.length,
       shownLines: cappedLines.length,
       inlineTruncated,
-      display: cappedLines.join("\n") || "（空文件）",
+      display: cappedLines.join("\n") || "(empty file)",
     };
   });
 
@@ -83,7 +83,7 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
       }
     } catch (e: any) {
       clientLog("error", "preview.load.err", { rootId: props.rootId, path: props.path, err: String(e?.message ?? e) });
-      err.set(e.message || "打开文件失败");
+      err.set(e.message || "Couldn't open the file");
     } finally {
       loading.set(false);
     }
@@ -107,7 +107,7 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
         progress.set(tot > 0 ? Math.min(100, Math.round((loaded / tot) * 100)) : 100);
       });
     } catch (e: any) {
-      err.set(e.message || "打开失败");
+      err.set(e.message || "Couldn't open");
     } finally {
       opening.set(false);
     }
@@ -124,7 +124,7 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
     <NavPage title={props.title} headerVisible={false}>
       <View class="flex-1 bg-background pt-[env(safe-area-inset-top)]">
         <View class="flex-row items-center gap-3 px-3.5 py-2.5">
-          <GlassCircle onPress={() => { tapHaptic(); props.onBack(); }} size={42} accessibilityLabel="返回" testID="preview-back">
+          <GlassCircle onPress={() => { tapHaptic(); props.onBack(); }} size={42} accessibilityLabel="Back" testID="preview-back">
             <View style={{ rotate: "180deg" }}>
               <Icon src={chevronIcon} size={20} class="tint-foreground" />
             </View>
@@ -148,7 +148,7 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
 
           {loading() ? (
             <View class="items-center justify-center rounded-[22px] bg-card py-14">
-              <Text class="text-[14.5px] text-muted-foreground">加载中…</Text>
+              <Text class="text-[14.5px] text-muted-foreground">Loading…</Text>
             </View>
           ) : data() ? (
             <View class="gap-4">
@@ -162,12 +162,12 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
                   <Button
                     onPress={() => openInSystem(data().previewId, data().name, "video", data().total)}
                     disabled={opening()}
-                    class="h-12 flex-row items-center justify-center gap-2 rounded-full bg-primary active:opacity-80"
+                    class="h-12 flex-row items-center justify-center gap-2 rounded-full bg-foreground active:opacity-80"
                     testID="play-video"
                   >
-                    <Icon src={videoIcon} size={18} class="tint-primary-foreground" />
-                    <Text class="text-[15px] font-semibold text-primary-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                      {opening() ? `${progress()}%` : "播放"}
+                    <Icon src={videoIcon} size={18} class="tint-background" />
+                    <Text class="text-[15px] font-semibold text-background" style={{ fontVariant: ["tabular-nums"] }}>
+                      {opening() ? `${progress()}%` : "Play"}
                     </Text>
                   </Button>
                 </View>
@@ -178,10 +178,10 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
                   <Button
                     onPress={() => openInSystem(data().previewId, data().name, "audio", data().total)}
                     disabled={opening() || !data().previewId}
-                    class="h-12 items-center justify-center rounded-full bg-primary active:opacity-80"
+                    class="h-12 items-center justify-center rounded-full bg-foreground active:opacity-80"
                   >
-                    <Text class="text-[15px] font-semibold text-primary-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                      {opening() ? `${progress()}%` : "播放"}
+                    <Text class="text-[15px] font-semibold text-background" style={{ fontVariant: ["tabular-nums"] }}>
+                      {opening() ? `${progress()}%` : "Play"}
                     </Text>
                   </Button>
                 </View>
@@ -207,7 +207,7 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
                     testID="open-image-ql"
                   >
                     <Text class="text-[15px] font-medium text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                      {opening() ? `${progress()}%` : "打开"}
+                      {opening() ? `${progress()}%` : "Open"}
                     </Text>
                   </Button>
                 </View>
@@ -230,11 +230,11 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
                       )
                     }
                     disabled={opening() || (!data().rawPreviewId && !data().thumbPreviewId)}
-                    class="h-12 items-center justify-center rounded-full bg-primary active:opacity-80"
+                    class="h-12 items-center justify-center rounded-full bg-foreground active:opacity-80"
                     testID="open-doc-ql"
                   >
-                    <Text class="text-[15px] font-semibold text-primary-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                      {opening() ? `${progress()}%` : "打开"}
+                    <Text class="text-[15px] font-semibold text-background" style={{ fontVariant: ["tabular-nums"] }}>
+                      {opening() ? `${progress()}%` : "Open"}
                     </Text>
                   </Button>
                 </View>
@@ -246,7 +246,7 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
                     <Text class="font-mono text-[12px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
                       {safeTextInfo()?.inlineTruncated
                         ? `${safeTextInfo()?.shownLines ?? 0} / ${safeTextInfo()?.totalLines ?? 0}`
-                        : `${safeTextInfo()?.totalLines ?? 0} 行`}
+                        : `${safeTextInfo()?.totalLines ?? 0} lines`}
                     </Text>
                     <View class="flex-row items-center gap-2">
                       {safeTextInfo()?.inlineTruncated && data().rawPreviewId ? (
@@ -257,7 +257,7 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
                           testID="open-text-ql"
                         >
                           <Text class="text-[12px] font-medium text-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                            {opening() ? `${progress()}%` : "完整查看"}
+                            {opening() ? `${progress()}%` : "View all"}
                           </Text>
                         </Button>
                       ) : null}
@@ -265,13 +265,13 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
                         onPress={() => copyFullText(String(data().text ?? ""))}
                         class="rounded-full bg-secondary px-3 py-1.5 active:opacity-70"
                       >
-                        <Text class="text-[12px] font-medium text-foreground">{copied() ? "已复制" : "复制"}</Text>
+                        <Text class="text-[12px] font-medium text-foreground">{copied() ? "Copied" : "Copy"}</Text>
                       </Button>
                     </View>
                   </View>
                   <View class="rounded-[16px] bg-background p-3">
                     <Text class="font-mono text-[12.5px] leading-relaxed text-foreground-soft">
-                      {safeTextInfo()?.display || "（空文件）"}
+                      {safeTextInfo()?.display || "(empty file)"}
                     </Text>
                   </View>
                 </View>
@@ -280,16 +280,16 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
               {data().kind === "binary" ? (
                 <View class="gap-3 rounded-[22px] bg-card p-4">
                   <Text class="font-mono text-[13px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                    二进制文件 · {fmtBytes(data().size)}
+                    Binary file · {fmtBytes(data().size)}
                   </Text>
                   {data().previewId ? (
                     <Button
                       onPress={() => openInSystem(data().previewId, data().name, "binary", data().total)}
                       disabled={opening()}
-                      class="h-12 items-center justify-center rounded-full bg-primary active:opacity-80"
+                      class="h-12 items-center justify-center rounded-full bg-foreground active:opacity-80"
                     >
-                      <Text class="text-[15px] font-semibold text-primary-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                        {opening() ? `${progress()}%` : "打开"}
+                      <Text class="text-[15px] font-semibold text-background" style={{ fontVariant: ["tabular-nums"] }}>
+                        {opening() ? `${progress()}%` : "Open"}
                       </Text>
                     </Button>
                   ) : null}

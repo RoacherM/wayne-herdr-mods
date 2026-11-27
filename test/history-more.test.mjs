@@ -19,7 +19,7 @@ test('one background ask after the first paint is quiet; never two while one is 
   const { st, asks } = run([first, { type: 'idle' }, { type: 'idle' }, { type: 'near' }]);
   assert.deepEqual(asks, [150]);
   assert.equal(st.pending, true);
-  assert.equal(topLabel(st), '加载更早…');
+  assert.equal(topLabel(st), 'Loading earlier…');
 });
 
 test('each paint of older history lets the next ask go, with what that paint promised', () => {
@@ -36,13 +36,13 @@ test('each paint of older history lets the next ask go, with what that paint pro
 test('a paint short of what it promised is all there is: no more asks, the top says so', () => {
   const short = run([first, { type: 'idle' }, { type: 'painted', promised: 2000, baseY: 1600, older: true }, { type: 'near' }]);
   assert.deepEqual(short.asks, [150]);
-  assert.equal(topLabel(short.st), '已到最早');
+  assert.equal(topLabel(short.st), 'Start of history');
   // Within the slack of a couple of rows (a wrapped line), it is not short.
   assert.equal(run([{ type: 'painted', promised: 150, baseY: 148, older: false }]).st.earliest, false);
   // A short history from the start: nothing is ever asked.
   const tiny = run([{ type: 'painted', promised: 150, baseY: 30, older: false }, { type: 'idle' }, { type: 'near' }]);
   assert.deepEqual(tiny.asks, []);
-  assert.equal(topLabel(tiny.st), '已到最早');
+  assert.equal(topLabel(tiny.st), 'Start of history');
 });
 
 test('an older paint that brought no new rows, or one at the cap, is the end too', () => {
@@ -59,6 +59,6 @@ test('an ask that got no paint frees the next one; a reprint starts over', () =>
   // A reprint (fresh, not older) after the end was reached: 150 rows again, so asking makes sense again.
   const again = run([first, { type: 'idle' }, { type: 'painted', promised: 600, baseY: 300, older: true }, first, { type: 'idle' }]);
   assert.deepEqual(again.asks, [150, 150]);
-  assert.equal(topLabel(again.st), '加载更早…');
+  assert.equal(topLabel(again.st), 'Loading earlier…');
   assert.equal(topLabel(initial()), '');
 });

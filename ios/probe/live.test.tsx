@@ -9,8 +9,8 @@ const check = async (app: any, name: string) => { await app.wait(1500); console.
 test("typing goes into the program's own line", async () => {
   const app = await open("../App.tsx", { network: "live" });
   await app.paste("id:pair-link", { text: cfg.link });
-  await app.press("role:button[配对]");
-  await app.waitFor("text:已连接", { timeout: 20000 });
+  await app.submit("id:pair-link");
+  await app.waitFor("id:new-term", { timeout: 20000 });
 
   // A question (the fake claude is blocked): typing waits, the answer goes first.
   await app.press("text:claude >> nth=0");
@@ -49,7 +49,7 @@ test("typing goes into the program's own line", async () => {
   await app.wait(800);
   app.onPick(() => [{ name: "shot.png", type: "image/png", data: PNG }]);
   await app.press("id:pick");
-  await app.waitUntil(() => !app.texts().some((t: string) => t.startsWith("上传图片")), { timeout: 15000 });
+  await app.waitUntil(() => !app.texts().some((t: string) => t.startsWith("Uploading image")), { timeout: 15000 });
   await app.wait(800);
   await app.type("id:composer", "只回答这张图的尺寸");
   await check(app, "image-in-line"); // expect ❯ [Image #1] 只回答这张图的尺寸

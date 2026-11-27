@@ -5,12 +5,11 @@ import { addingMac, boot, clientLog, paired } from "./src/conn";
 import { HomeShell } from "./src/screens/HomeShell";
 import { PairScreen } from "./src/screens/PairScreen";
 import { PreviewScreen } from "./src/screens/PreviewScreen";
-import { type AppearancePref, SettingsScreen } from "./src/screens/SettingsScreen";
+import { type AppearancePref } from "./src/screens/SettingsScreen";
 import { TermScreen } from "./src/screens/TermScreen";
 
 type Route =
   | { name: "home" }
-  | { name: "settings" }
   | { name: "term"; address: string }
   | { name: "preview"; rootId: string; path: string; title: string };
 
@@ -48,12 +47,6 @@ function openTerm(address: string, reason = "tap") {
   nav.setRoutes([{ name: "home" }, { name: "term", address }]);
 }
 
-function openSettings() {
-  const routes = nav.routes();
-  if (routes[routes.length - 1]?.name === "settings") return;
-  nav.setRoutes([{ name: "home" }, { name: "settings" }]);
-}
-
 function openPreview(rootId: string, path: string, title: string) {
   const routes = nav.routes();
   const top = routes[routes.length - 1];
@@ -83,13 +76,7 @@ function App() {
       <NavStack state={nav} style={{ flex: 1 }}>
         {(route) =>
           route.name === "home" ? (
-            <HomeShell onOpenTerm={openTerm} onOpenSettings={openSettings} />
-          ) : route.name === "settings" ? (
-            <SettingsScreen
-              appearance={appearance}
-              onChangeAppearance={updateAppearance}
-              onBack={() => nav.pop()}
-            />
+            <HomeShell onOpenTerm={openTerm} appearance={appearance} onChangeAppearance={updateAppearance} />
           ) : route.name === "preview" ? (
             <PreviewScreen
               rootId={route.rootId}

@@ -1,8 +1,8 @@
-// The iOS home inbox (ios/src/inbox.ts): the current Mac's terminals, grouped by what they need from
-// you, and the line naming that Mac (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」).
+// The iOS home (ios/src/inbox.ts): the chosen Mac's terminals, grouped by what they need from you, and
+// what each Mac card says (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatRelTime, inbox, macLine } from '../ios/src/inbox.ts';
+import { emptyText, formatRelTime, inbox, macIcon, needsCount, shortName } from '../ios/src/inbox.ts';
 
 const NOW = 1_800_000_000_000;
 const term = (address, state, ago, extra = {}) => ({ address, state, statusMs: NOW - ago * 1000, cwd: '/Users/me/proj', ...extra });
@@ -18,10 +18,10 @@ const rowsOf = (l) => inbox(l, NOW).flatMap((g) => g.rows);
 
 test('terminals land in groups, in the order they need you', () => {
   assert.deepEqual(inbox(mac, NOW).map((g) => [g.title, g.rows.map((r) => r.term.address)]), [
-    ['需要你', ['t1']],
-    ['完成', ['t3']],
-    ['工作中', ['t9']],
-    ['空闲', ['t2']],
+    ['Needs you', ['t1']],
+    ['Done', ['t3']],
+    ['Working', ['t9']],
+    ['Idle', ['t2']],
   ]);
 });
 
@@ -31,38 +31,53 @@ test('within a group the newest change comes first', () => {
 
 test('a blocked row says what it waits for; a done row keeps what the agent said', () => {
   const rows = rowsOf(mac);
-  assert.deepEqual(rows.find((r) => r.term.address === 't1').badge, { label: '等你确认', tone: 'warn' });
+  assert.deepEqual(rows.find((r) => r.term.address === 't1').badge, { label: 'Needs approval', tone: 'warn' });
   assert.equal(rows.find((r) => r.term.address === 't3').note, '测试全部通过');
-  assert.equal(rows.find((r) => r.term.address === 't3').time, '刚刚');
+  assert.equal(rows.find((r) => r.term.address === 't3').time, 'now');
 });
 
 test('no terminals, no groups', () => {
   assert.deepEqual(inbox({ terminals: [], layout: [] }, NOW), []);
 });
 
-test('the line under the title names the Mac, and adds words only when something is wrong', () => {
-  const line = (o) => macLine({ name: 'Mac mini', ...o });
-  assert.deepEqual(line({ status: 'ready', core: 'online' }), { text: 'Mac mini', state: 'up' });
-  assert.deepEqual(line({ status: 'ready' }), { text: 'Mac mini', state: 'up' });
-  assert.deepEqual(line({ status: 'ready', core: 'offline' }), { text: 'Mac mini · herdr 未运行', state: 'down' });
-  assert.deepEqual(line({ status: 'connecting' }), { text: 'Mac mini…', state: 'busy' });
-  assert.deepEqual(line({ status: 'idle' }), { text: 'Mac mini…', state: 'busy' });
-  assert.deepEqual(line({ status: 'offline' }), { text: 'Mac mini · 离线', state: 'down' });
-  assert.deepEqual(line({ status: 'error', problem: '配对已失效' }), { text: '配对已失效', state: 'down' });
-  assert.deepEqual(line({ status: 'error' }), { text: 'Mac mini · 连接出错', state: 'down' });
+test('a Mac card shows the name without its owner, and the right picture', () => {
+  assert.equal(shortName('ByronWayne的 MacBook Pro'), 'MacBook Pro');
+  assert.equal(shortName('ByronWayne的MacBook Pro'), 'MacBook Pro');
+  assert.equal(shortName('ByronWayne’s Mac mini'), 'Mac mini');
+  assert.equal(shortName("Wayne's iMac"), 'iMac');
+  assert.equal(shortName('Mac mini'), 'Mac mini');
+  assert.equal(shortName("Wayne's"), "Wayne's");
+  assert.equal(macIcon('ByronWayne的 MacBook Pro'), 'laptop');
+  assert.equal(macIcon('ByronWayne’s Mac mini'), 'desktop');
+});
+
+test('a Mac card counts the sessions that need you: blocked and errors', () => {
+  assert.equal(needsCount(mac), 1);
+  assert.equal(needsCount(list([term('a', 'blocked', 1), term('b', 'error', 2), term('c', 'done', 3)])), 2);
+  assert.equal(needsCount(undefined), 0);
+});
+
+test('an empty list says why', () => {
+  assert.equal(emptyText({ status: 'ready', core: 'online' }), 'No terminals');
+  assert.equal(emptyText({ status: 'ready' }), 'No terminals');
+  assert.equal(emptyText({ status: 'ready', core: 'offline' }), "herdr isn't running");
+  assert.equal(emptyText({ status: 'offline' }), 'Offline');
+  assert.equal(emptyText({ status: 'error', problem: '配对已失效' }), '配对已失效');
+  assert.equal(emptyText({ status: 'error' }), "Can't connect");
+  assert.equal(emptyText({ status: 'connecting' }), 'Connecting…');
 });
 
 test('times read as just now, then minutes, hours, days; no time is blank', () => {
   const ago = (s) => formatRelTime(NOW - s * 1000, NOW);
   assert.deepEqual([ago(0), ago(59), ago(60), ago(3599), ago(3600), ago(86399), ago(86400), ago(3 * 86400)],
-    ['刚刚', '刚刚', '1m', '59m', '1h', '23h', '1d', '3d']);
-  assert.equal(formatRelTime(NOW + 5000, NOW), '刚刚');
+    ['now', 'now', '1m', '59m', '1h', '23h', '1d', '3d']);
+  assert.equal(formatRelTime(NOW + 5000, NOW), 'now');
   assert.equal(formatRelTime(undefined, NOW), '');
   assert.equal(formatRelTime(0, NOW), '');
   assert.equal(formatRelTime(1, NOW), `${Math.floor((NOW - 1) / 86_400_000)}d`);
 });
 
-test('badges and notes: an error says so, an unknown wait says 需要你, an idle terminal keeps no note', () => {
+test('badges and notes: an error says so, an unknown wait says Needs you, an idle terminal keeps no note', () => {
   const l = list([
     term('e', 'error', 1, { msg: 'boom' }),
     term('q', 'blocked', 2, { kind: 'question' }),
@@ -74,11 +89,11 @@ test('badges and notes: an error says so, an unknown wait says 需要你, an idl
     term('s', 'working', 8),
   ]);
   const rows = Object.fromEntries(rowsOf(l).map((r) => [r.term.address, r]));
-  assert.deepEqual(rows.e.badge, { label: '出错', tone: 'bad' });
+  assert.deepEqual(rows.e.badge, { label: 'Error', tone: 'bad' });
   assert.equal(rows.e.note, 'boom');
-  assert.deepEqual(rows.q.badge, { label: '在问你', tone: 'warn' });
-  assert.deepEqual(rows.u.badge, { label: '需要你', tone: 'warn' });
-  assert.deepEqual(rows.b.badge, { label: '需要你', tone: 'warn' });
+  assert.deepEqual(rows.q.badge, { label: 'Has a question', tone: 'warn' });
+  assert.deepEqual(rows.u.badge, { label: 'Needs you', tone: 'warn' });
+  assert.deepEqual(rows.b.badge, { label: 'Needs you', tone: 'warn' });
   assert.equal(rows.i.badge, null);
   assert.equal(rows.i.note, '');
   assert.equal(rows.w.note, 'building');

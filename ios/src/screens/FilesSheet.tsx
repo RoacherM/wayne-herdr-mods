@@ -62,7 +62,7 @@ function createFilesModel(getRootId: () => string) {
       marks.set(res.marks ?? {});
       expanded.set([]);
     } catch (e: any) {
-      err.set(e.message || "无法读取目录");
+      err.set(e.message || "Can't read the folder");
     } finally {
       loading.set(false);
     }
@@ -84,7 +84,7 @@ function createFilesModel(getRootId: () => string) {
         };
         dirMap.set({ ...dirMap(), [relPath]: res.items ?? [] });
       } catch (e: any) {
-        err.set(e.message || "无法展开子目录");
+        err.set(e.message || "Can't open the folder");
       } finally {
         const next = { ...loadingDirs() };
         delete next[relPath];
@@ -157,14 +157,14 @@ function FileTreeList(props: {
 
       <If when={m.loading()}>
         <View class="flex-1 items-center justify-center py-14">
-          <Text class="text-[14.5px] text-muted-foreground">加载中…</Text>
+          <Text class="text-[14.5px] text-muted-foreground">Loading…</Text>
         </View>
       </If>
 
       <If when={!m.loading() && m.rows().length === 0}>
         <View class="flex-1 items-center justify-center py-12">
           <Text class="text-[14.5px] text-muted-foreground">
-            {m.query().trim() ? "无匹配文件" : "空目录"}
+            {m.query().trim() ? "No matches" : "Empty folder"}
           </Text>
         </View>
       </If>
@@ -260,7 +260,7 @@ export function FilesSheet(props: {
       title="Files"
       subtitle={model.rootName() || props.subtitle}
       detents={["large"]}
-      accessibilityLabel="文件"
+      accessibilityLabel="Files"
       footer={
         <View class="px-[18px] pt-2" style={{ paddingBottom: safeArea().bottom + 12 }}>
           <GlassCapsule class="h-12 gap-2.5 px-4">
@@ -278,7 +278,7 @@ export function FilesSheet(props: {
               <Button
                 onPress={() => model.query.set("")}
                 class="h-7 w-7 items-center justify-center rounded-full active:bg-secondary"
-                accessibilityLabel="清空"
+                accessibilityLabel="Clear"
               >
                 <Icon src={xIcon} size={14} class="tint-muted-foreground" />
               </Button>

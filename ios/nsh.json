@@ -3,7 +3,7 @@
   "id": "com.roacherm.herdr",
   "version": "1.0.0",
   "build": 2,
-  "theme": "theme.json",
+  "theme": "./theme.json",
   "appearance": "dark",
   "capabilities": {
     "network": { "hosts": ["*"] },
@@ -12,5 +12,10 @@
     "clipboard": true,
     "picker": true,
     "host": ["ui.*", "voice.*", "qr.*", "notify.*", "preview.*", "url.*", "haptic", "selection.*", "log.*"]
+  },
+  "resolve": {
+    "alias": {
+      "@": "./"
+    }
   }
 }

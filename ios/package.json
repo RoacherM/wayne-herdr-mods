@@ -1,0 +1,7 @@
+{
+  "name": "herdr-ios",
+  "private": true,
+  "dependencies": {
+    "lucide": "^1.82.0"
+  }
+}

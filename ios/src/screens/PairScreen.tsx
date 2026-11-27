@@ -34,7 +34,7 @@ export function PairScreen() {
         await go(scanned);
       }
     } catch (e: any) {
-      problem.set(e.message || "无法打开相机扫码");
+      problem.set(e.message || "Can't open the camera");
     }
   }
 
@@ -77,18 +77,18 @@ export function PairScreen() {
                 <Button
                   onPress={scan}
                   disabled={busy()}
-                  class="h-[52px] flex-row items-center justify-center gap-2 rounded-full bg-primary transition-transform duration-150 active:scale-95"
+                  class="h-[52px] flex-row items-center justify-center gap-2 rounded-full bg-foreground transition-transform duration-150 active:scale-95"
                   testID="scan-qr"
-                  accessibilityLabel="扫描二维码"
+                  accessibilityLabel="Scan QR code"
                 >
-                  <Icon src={scanIcon} size={19} class="tint-primary-foreground" />
-                  <Text class="text-[16px] font-semibold text-primary-foreground">扫描二维码</Text>
+                  <Icon src={scanIcon} size={19} class="tint-background" />
+                  <Text class="text-[16px] font-semibold text-background">Scan QR code</Text>
                 </Button>
               ) : null}
 
               <View class="flex-row items-center gap-3 px-2">
                 <View class="h-px flex-1 bg-separator" />
-                <Text class="text-[13px] text-idle">或</Text>
+                <Text class="text-[13px] text-idle">or</Text>
                 <View class="h-px flex-1 bg-separator" />
               </View>
 
@@ -97,7 +97,7 @@ export function PairScreen() {
                   value={text()}
                   onChange={(e) => text.set(e.value)}
                   onSubmit={() => go()}
-                  placeholder="粘贴配对链接"
+                  placeholder="Paste pairing link"
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="go"
@@ -107,7 +107,7 @@ export function PairScreen() {
                 <Button
                   onPress={paste}
                   class="h-9 w-9 items-center justify-center rounded-full active:bg-secondary"
-                  accessibilityLabel="粘贴"
+                  accessibilityLabel="Paste"
                 >
                   <Icon src={pasteIcon} size={17} class="tint-muted-foreground" />
                 </Button>
@@ -115,15 +115,15 @@ export function PairScreen() {
                   onPress={() => go()}
                   disabled={busy() || !text().trim()}
                   class={`h-9 w-9 items-center justify-center rounded-full transition-transform duration-150 active:scale-95 ${
-                    text().trim() ? "bg-primary" : "bg-secondary opacity-50"
+                    text().trim() ? "bg-foreground" : "bg-secondary opacity-50"
                   }`}
                   testID="pair-submit"
-                  accessibilityLabel="配对"
+                  accessibilityLabel="Pair"
                 >
                   <Icon
                     src={arrowRightIcon}
                     size={17}
-                    class={text().trim() ? "tint-primary-foreground" : "tint-foreground"}
+                    class={text().trim() ? "tint-background" : "tint-foreground"}
                   />
                 </Button>
               </GlassCapsule>
@@ -134,7 +134,7 @@ export function PairScreen() {
                   class="h-11 items-center justify-center rounded-full active:opacity-60"
                   testID="cancel-pair"
                 >
-                  <Text class="text-[15px] text-muted-foreground">取消</Text>
+                  <Text class="text-[15px] text-muted-foreground">Cancel</Text>
                 </Button>
               ) : null}
             </View>
@@ -155,13 +155,13 @@ export function PairScreen() {
                 {code().length === 6 ? `${code().slice(0, 3)} ${code().slice(3)}` : code()}
               </Text>
             </View>
-            <Text class="text-[15px] text-muted-foreground">在 Mac 上确认核对码</Text>
+            <Text class="text-[15px] text-muted-foreground">Confirm the code on your Mac</Text>
             <Button
               onPress={() => { tapHaptic(); cancelPair(); }}
               class="mt-2 h-12 w-full items-center justify-center rounded-full bg-card active:bg-secondary"
               testID="cancel-pair"
             >
-              <Text class="text-[15px] font-medium text-muted-foreground">取消</Text>
+              <Text class="text-[15px] font-medium text-muted-foreground">Cancel</Text>
             </Button>
           </View>
         )}

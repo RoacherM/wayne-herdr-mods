@@ -9,16 +9,16 @@
  */
 export const AGENT_KEYS = {
   claude: [
-    ['^⏎', ['ctrl+enter'], '立即发送'], ['^O', ['ctrl+o'], '展开记录'], ['^T', ['ctrl+t'], '待办'], ['^B', ['ctrl+b'], '转到后台'],
-    ['⌥P', ['alt+p'], '选模型'], ['⌥T', ['alt+t'], '思考开关'], ['^G', ['ctrl+g'], '外部编辑器'], ['^S', ['ctrl+s'], '暂存输入'],
+    ['^⏎', ['ctrl+enter'], 'Send now'], ['^O', ['ctrl+o'], 'Expand transcript'], ['^T', ['ctrl+t'], 'Todos'], ['^B', ['ctrl+b'], 'Background'],
+    ['⌥P', ['alt+p'], 'Model'], ['⌥T', ['alt+t'], 'Thinking'], ['^G', ['ctrl+g'], 'Editor'], ['^S', ['ctrl+s'], 'Stash input'],
   ],
   antigravity: [
-    ['⌥M', ['alt+m'], '立即发送 / 排队，和设置相反'], ['^O', ['ctrl+o'], '展开'], ['^G', ['ctrl+g'], '全屏看命令'], ['^R', ['ctrl+r'], '产物审阅'],
-    ['⌥S', ['alt+s'], 'swarm 看板'], ['⇧⏎', ['shift+enter'], '换行'],
+    ['⌥M', ['alt+m'], 'Send now / queue (opposite of setting)'], ['^O', ['ctrl+o'], 'Expand'], ['^G', ['ctrl+g'], 'Full command'], ['^R', ['ctrl+r'], 'Review artifacts'],
+    ['⌥S', ['alt+s'], 'Swarm board'], ['⇧⏎', ['shift+enter'], 'Newline'],
   ],
   droid: [
-    ['^N', ['ctrl+n'], '换模型'], ['^L', ['ctrl+l'], '自主级别'], ['^O', ['ctrl+o'], '详情'], ['^T', ['ctrl+t'], 'Mission Control'],
-    ['^R', ['ctrl+r'], '改队列'], ['^X', ['ctrl+x'], '清空队列'], ['⇧⏎', ['shift+enter'], '换行'],
+    ['^N', ['ctrl+n'], 'Model'], ['^L', ['ctrl+l'], 'Autonomy'], ['^O', ['ctrl+o'], 'Details'], ['^T', ['ctrl+t'], 'Mission Control'],
+    ['^R', ['ctrl+r'], 'Edit queue'], ['^X', ['ctrl+x'], 'Clear queue'], ['⇧⏎', ['shift+enter'], 'Newline'],
   ],
 };
 const ALIASES = { 'claude-code': 'claude', agy: 'antigravity', factory: 'droid' };

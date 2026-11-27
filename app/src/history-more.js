@@ -50,7 +50,7 @@ export function step(st, ev) {
 
 /** The line at the top of the history, for a reader at the top: '' when there is nothing to say. */
 export function topLabel(st) {
-  if (st.earliest) return '已到最早';
-  if (st.pending) return '加载更早…';
+  if (st.earliest) return 'Start of history';
+  if (st.pending) return 'Loading earlier…';
   return '';
 }

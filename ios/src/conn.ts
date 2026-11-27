@@ -8,6 +8,7 @@ import "./shim";
 import { batch, effect, host, lifecycle, signal, Storage } from "nsh";
 import { b64, boxKeysFromSecret, decodePairLink, newBoxKeys, unb64 } from "../../shared/e2e.js";
 import { Link } from "../../app/src/link.js";
+import { KIND_TEXT } from "./inbox";
 import { LanDuo } from "./lan-duo";
 import { initIosMetrics, onAppLifecycle, resetIosMetrics, watchActiveLink } from "./metrics";
 export { flushMetrics, recordOp, termDrawn, termOpening, termOutputArrived, termRpcOpened, termTyped, termWebReady } from "./metrics";
@@ -31,6 +32,8 @@ export const paired = signal<Saved | null>(null);
 export const desktops = signal<Saved[]>([]);
 export const addingMac = signal<boolean>(false);
 export const list = signal<List>({ terminals: [], layout: [] });
+/** Every paired Mac's last terminal list (desktopId -> list), active and background: the home's Mac cards count from it. */
+export const lists = signal<Record<string, List>>({});
 export const info = signal<any>(null);
 export const activeTermAddress = signal<string | null>(null);
 /** +1 each time the link is ready on a new connection (with `status`, in one batch): streams on the old one are gone. */
@@ -149,7 +152,7 @@ function summarizeRpcResult(m: string, p: any, res: any, ms: number): Record<str
 export const rpc = async (m: string, p: any = {}, ms?: number) => {
   if (!link) {
     clientLog("warn", "rpc.no_link", { m });
-    throw new Error("尚未连接");
+    throw new Error("Not connected");
   }
   const t0 = Date.now();
   try {
@@ -170,6 +173,10 @@ export const rpc = async (m: string, p: any = {}, ms?: number) => {
 };
 export const notify = (m: string, p: object = {}) => link?.notify(m, p);
 
+function setMacList(desktopId: string, l: List) {
+  lists.set({ ...lists(), [desktopId]: l });
+}
+
 function setMacStatus(desktopId: string, st: string) {
   const cur = macStatuses();
   if (cur[desktopId] === st) return;
@@ -182,7 +189,7 @@ const watchedByMac = new Map<string, Map<string, WatchedEntry>>();
 const MIN_RUN_MS = 10_000;
 
 function termLabel(t: Partial<Terminal>) {
-  return [t.app || t.program, t.where].filter(Boolean).join(" · ") || t.address || "终端";
+  return [t.app || t.program, t.where].filter(Boolean).join(" · ") || t.address || "Terminal";
 }
 
 async function postLocalNotification(payload: { title: string; body: string; tag: string; desktopId: string; address: string }) {
@@ -240,7 +247,7 @@ function observeTerminals(desktopId: string, desktopName: string | undefined, te
     if (is === was || !is) continue;
 
     if (is === "blocked") {
-      const what = ({ permission: "等你确认", question: "在问你问题", auth: "需要登录" } as Record<string, string>)[t.kind ?? ""] ?? "等你处理";
+      const what = KIND_TEXT[t.kind ?? ""] ?? "Needs you";
       postLocalNotification({
         title: `${what}${hostSuffix}`,
         body: [label, t.msg].filter(Boolean).join(" — ").slice(0, 160),
@@ -250,7 +257,7 @@ function observeTerminals(desktopId: string, desktopName: string | undefined, te
       });
     } else if (is === "error") {
       postLocalNotification({
-        title: `运行出错${hostSuffix}`,
+        title: `Error${hostSuffix}`,
         body: [label, t.msg].filter(Boolean).join(" — ").slice(0, 160),
         tag: `err-${desktopId}-${t.address}`,
         desktopId,
@@ -260,7 +267,7 @@ function observeTerminals(desktopId: string, desktopName: string | undefined, te
       const ranMs = prev?.workingSince ? now - prev.workingSince : MIN_RUN_MS;
       if (ranMs >= MIN_RUN_MS || lifecycle() !== "active" || paired()?.desktopId !== desktopId) {
         postLocalNotification({
-          title: `任务完成${hostSuffix}`,
+          title: `Done${hostSuffix}`,
           body: label,
           tag: `done-${desktopId}-${t.address}`,
           desktopId,
@@ -274,7 +281,7 @@ function observeTerminals(desktopId: string, desktopName: string | undefined, te
   for (const [addr, prev] of prevMap.entries()) {
     if (!currentAddrs.has(addr) && prev.state && prev.state !== "idle") {
       postLocalNotification({
-        title: `终端已退出${hostSuffix}`,
+        title: `Exited${hostSuffix}`,
         body: prev.label,
         tag: `exit-${desktopId}-${addr}`,
         desktopId,
@@ -311,10 +318,10 @@ export async function disableNotifications() {
 }
 
 export async function sendTestNotification() {
-  if (!host.available()) throw new Error("当前环境不支持原生通知");
+  if (!host.available()) throw new Error("Notifications aren't supported here");
   if (notifyPermission() !== "granted") {
     const ok = await enableNotifications();
-    if (!ok) throw new Error("没有获得通知权限：请在 iPhone 设置 ▸ Herdr ▸ 通知 里打开");
+    if (!ok) throw new Error("Notifications are off. Turn them on in Settings ▸ Herdr ▸ Notifications");
   } else if (!notifyEnabled()) {
     notifyEnabled.set(true);
     await saveAll(paired(), desktops());
@@ -322,8 +329,8 @@ export async function sendTestNotification() {
   const active = paired();
   const firstAddr = list().terminals[0]?.address ?? "";
   await host.call("notify.send", {
-    title: `等你确认 · ${active?.desktopName || "Mac"}`,
-    body: "claude · herdr-anywhere — 点这条通知会直接打开对应终端",
+    title: `Needs approval · ${active?.desktopName || "Mac"}`,
+    body: "claude · herdr-anywhere — tap to open this terminal",
     tag: `test-${Date.now()}`,
     desktopId: active?.desktopId ?? "",
     address: firstAddr,
@@ -343,7 +350,7 @@ const CHUNK = 48 * 1024;
 
 /** Upload raw bytes to the Mac in 48 KB E2E chunks. Returns the upload id. */
 async function uploadBytes(bytes: Uint8Array, mime: string): Promise<string> {
-  if (!bytes.length) throw new Error("文件是空的");
+  if (!bytes.length) throw new Error("The file is empty");
   let id: string | null = null;
   for (let offset = 0; offset < bytes.length; offset += CHUNK) {
     const r = await rpc("upload.put", { id, offset, total: bytes.length, mime, data: b64(bytes.subarray(offset, offset + CHUNK)) });
@@ -359,9 +366,9 @@ const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
  * Returns the path on the Mac.
  */
 export async function sendImage(file: Blob & { name?: string }, address: string, name?: string) {
-  if (file.size > MAX_UPLOAD_BYTES) throw new Error("图片超过 8 MB 上限");
+  if (file.size > MAX_UPLOAD_BYTES) throw new Error("Image is over 8 MB");
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (bytes.length > MAX_UPLOAD_BYTES) throw new Error("图片超过 8 MB 上限");
+  if (bytes.length > MAX_UPLOAD_BYTES) throw new Error("Image is over 8 MB");
   const id = await uploadBytes(bytes, file.type || "image/jpeg");
   const { path } = await rpc("image.put", { id, address, name: name || file.name || "image" }, 30_000);
   return path as string;
@@ -372,9 +379,9 @@ export async function sendImage(file: Blob & { name?: string }, address: string,
  * Returns the path on the Mac.
  */
 export async function sendFile(file: Blob & { name?: string }, address: string, name?: string) {
-  if (file.size > MAX_UPLOAD_BYTES) throw new Error("文件超过 8 MB 上限");
+  if (file.size > MAX_UPLOAD_BYTES) throw new Error("File is over 8 MB");
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (bytes.length > MAX_UPLOAD_BYTES) throw new Error("文件超过 8 MB 上限");
+  if (bytes.length > MAX_UPLOAD_BYTES) throw new Error("File is over 8 MB");
   const mime = file.type || "application/octet-stream";
   const fileName = name || file.name || "file";
   const id = await uploadBytes(bytes, mime);
@@ -388,7 +395,7 @@ export async function sendFile(file: Blob & { name?: string }, address: string, 
         return path as string;
       }
       rpc("upload.drop", { id }).catch(() => {});
-      throw new Error("Mac 端需要更新后才支持上传文件");
+      throw new Error("Update Herdr on the Mac to upload files");
     }
     throw err;
   }
@@ -399,7 +406,7 @@ export async function sendFile(file: Blob & { name?: string }, address: string, 
  */
 export async function transcribeAudio(b64Data: string, mime: string, address: string): Promise<{ text: string; ms?: number }> {
   const bytes = unb64(b64Data);
-  if (!bytes.length) throw new Error("没录到声音：请再按住说一次");
+  if (!bytes.length) throw new Error("Didn't hear anything. Hold and speak again");
   const id = await uploadBytes(bytes, mime || "audio/mp4");
   return await rpc("voice.done", { id, address }, 70_000);
 }
@@ -412,7 +419,7 @@ async function saveAll(active: Saved | null, all: Saved[]) {
       bg.link?.close();
     }
     bgLinks.clear();
-    batch(() => { paired.set(null); desktops.set([]); addingMac.set(false); macStatuses.set({}); });
+    batch(() => { paired.set(null); desktops.set([]); addingMac.set(false); macStatuses.set({}); lists.set({}); });
     return;
   }
   await Storage.setItem(KEY, JSON.stringify({ ...active, desktops: all, push: notifyEnabled() }));
@@ -453,6 +460,7 @@ function syncBackgroundLinks(activeId: string | undefined, all: Saved[]) {
       try {
         const res = (await bl.rpc("terminals.list")) as List;
         if (Array.isArray(res?.terminals)) {
+          setMacList(d.desktopId, res);
           observeTerminals(d.desktopId, d.desktopName, res.terminals);
         }
       } catch {}
@@ -523,6 +531,7 @@ const refreshLoader = coalesceAsync(async () => {
     list.set(res);
     const cur = paired();
     if (cur && Array.isArray(res?.terminals)) {
+      setMacList(cur.desktopId, res);
       observeTerminals(cur.desktopId, cur.desktopName, res.terminals);
     }
   } catch { /* next terminals event or reconnect will refresh */ }
@@ -663,7 +672,7 @@ export async function boot() {
 /** Pair with a link from `wayne-herdr-mods pair`. Reuses the phone's device key across Macs. */
 export async function pairWith(text: string, deviceName: string) {
   const offer = decodePairLink(text.trim());
-  if (offer.e && offer.e < Date.now()) throw new Error("这个配对链接已过期，请在 Mac 的 Herdr.app 里重新打开配对");
+  if (offer.e && offer.e < Date.now()) throw new Error("This pairing link has expired. Open pairing again in Herdr.app on the Mac");
   const secret = paired()?.deviceSecret ?? desktops()[0]?.deviceSecret ?? b64(newBoxKeys().secretKey);
   const saved: Saved = {
     relay: offer.r,
@@ -721,6 +730,8 @@ export async function forget(desktopId?: string) {
     }
   }
   watchedByMac.delete(targetId);
+  const { [targetId]: _gone, ...keptLists } = lists();
+  lists.set(keptLists);
   const rest = desktops().filter((d) => d.desktopId !== targetId);
   if (rest.length) {
     const next = isCurrent ? rest[0] : (paired() ?? rest[0]);
@@ -821,7 +832,7 @@ export async function openNativePreview(
   total: number,
   onProgress?: (loaded: number, total: number) => void,
 ): Promise<void> {
-  if (!host.available()) throw new Error("当前环境不支持原生预览");
+  if (!host.available()) throw new Error("Preview isn't supported here");
   const safeName = `${previewId.replace(/[^A-Za-z0-9_-]/g, "")}-${name.replace(/[^A-Za-z0-9._-]/g, "_")}`;
   if (nativeFileCache.get(previewId) === safeName) {
     try {

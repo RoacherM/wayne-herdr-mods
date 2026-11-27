@@ -262,13 +262,13 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
         let scheme = url.scheme?.lowercased(),
         scheme == "http" || scheme == "https"
       else {
-        reply.reject("无效链接")
+        reply.reject("Invalid link")
         return
       }
       DispatchQueue.main.async {
         UIApplication.shared.open(url, options: [:]) { ok in
           if ok { reply.resolve(["ok": true]) }
-          else { reply.reject("无法打开链接") }
+          else { reply.reject("Can't open the link") }
         }
       }
     }
@@ -292,11 +292,11 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
     }
 
     app.handle("voice.start") { [weak self] _, reply in
-      guard let self else { reply.reject("宿主已关闭"); return }
+      guard let self else { reply.reject("The app host has closed"); return }
       AVAudioApplication.requestRecordPermission { allowed in
         DispatchQueue.main.async {
           guard allowed else {
-            reply.reject("没有麦克风权限：请在 设置 ▸ Herdr ▸ 麦克风 里打开")
+            reply.reject("No microphone access. Turn it on in Settings ▸ Herdr ▸ Microphone")
             return
           }
           do {
@@ -314,13 +314,13 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
             rec.isMeteringEnabled = true
             rec.prepareToRecord()
             guard rec.record(forDuration: 120) else {
-              reply.reject("无法启动录音")
+              reply.reject("Couldn't start recording")
               return
             }
             self.recorder = rec
             reply.resolve(["ok": true])
           } catch {
-            reply.reject("录音失败：\(error.localizedDescription)")
+            reply.reject("Recording failed: \(error.localizedDescription)")
           }
         }
       }
@@ -342,7 +342,7 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
     }
 
     app.handle("voice.stop") { [weak self] _, reply in
-      guard let self else { reply.reject("宿主已关闭"); return }
+      guard let self else { reply.reject("The app host has closed"); return }
       self.recorder?.stop()
       self.recorder = nil
       try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -368,11 +368,11 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
       AVCaptureDevice.requestAccess(for: .video) { granted in
         DispatchQueue.main.async {
           guard granted else {
-            reply.reject("没有相机权限：请在 设置 ▸ Herdr ▸ 相机 里打开，或直接粘贴配对链接")
+            reply.reject("No camera access. Turn it on in Settings ▸ Herdr ▸ Camera, or paste the pairing link")
             return
           }
           guard AVCaptureDevice.default(for: .video) != nil else {
-            reply.reject("当前设备没有可用相机，请直接粘贴配对链接")
+            reply.reject("No camera on this device. Paste the pairing link")
             return
           }
           let scanner = QRScannerController { result in
@@ -404,7 +404,7 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
       UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, err in
         DispatchQueue.main.async {
           if let err {
-            reply.reject("通知权限请求失败：\(err.localizedDescription)")
+            reply.reject("Notification request failed: \(err.localizedDescription)")
             return
           }
           reply.resolve(["granted": granted, "permission": granted ? "granted" : "denied"])
@@ -445,7 +445,7 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
     }
 
     app.handle("preview.reset") { [weak self] args, reply in
-      guard let self else { reply.reject("宿主已关闭"); return }
+      guard let self else { reply.reject("The app host has closed"); return }
       let dict = args as? [String: Any] ?? [:]
       let name = dict["name"] as? String ?? "preview.bin"
       let url = self.safePreviewURL(name)
@@ -457,18 +457,18 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
         reply.resolve(["path": url.path])
       } catch {
         AppLogger.shared.write("ERROR", "preview.reset_failed", "name=\(name) err=\(error.localizedDescription)")
-        reply.reject("无法创建预览缓存：\(error.localizedDescription)")
+        reply.reject("Couldn't create the preview cache: \(error.localizedDescription)")
       }
     }
 
     app.handle("preview.append") { [weak self] args, reply in
-      guard let self else { reply.reject("宿主已关闭"); return }
+      guard let self else { reply.reject("The app host has closed"); return }
       let dict = args as? [String: Any] ?? [:]
       let name = dict["name"] as? String ?? "preview.bin"
       let b64 = dict["data"] as? String ?? ""
       guard let chunk = Data(base64Encoded: b64) else {
         AppLogger.shared.write("ERROR", "preview.append_bad_b64", "name=\(name) b64Len=\(b64.count)")
-        reply.reject("无效的预览分片数据")
+        reply.reject("Invalid preview chunk")
         return
       }
       let url = self.safePreviewURL(name)
@@ -485,19 +485,19 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
         reply.resolve(["ok": true, "bytes": chunk.count])
       } catch {
         AppLogger.shared.write("ERROR", "preview.append_failed", "name=\(name) chunkBytes=\(chunk.count) err=\(error.localizedDescription)")
-        reply.reject("写入预览分片失败：\(error.localizedDescription)")
+        reply.reject("Couldn't write the preview chunk: \(error.localizedDescription)")
       }
     }
 
     app.handle("preview.open") { [weak self] args, reply in
-      guard let self else { reply.reject("宿主已关闭"); return }
+      guard let self else { reply.reject("The app host has closed"); return }
       let dict = args as? [String: Any] ?? [:]
       let name = dict["name"] as? String ?? "preview.bin"
       let kind = dict["kind"] as? String ?? ""
       let url = self.safePreviewURL(name)
       guard FileManager.default.fileExists(atPath: url.path) else {
         AppLogger.shared.write("ERROR", "preview.open_missing", "name=\(name) path=\(url.path)")
-        reply.reject("预览文件不存在")
+        reply.reject("Preview file not found")
         return
       }
       let fileBytes = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? UInt64) ?? 0
@@ -554,7 +554,7 @@ private final class QRScannerController: UIViewController, AVCaptureMetadataOutp
       let input = try? AVCaptureDeviceInput(device: device),
       session.canAddInput(input)
     else {
-      finish(.failure(NSError(domain: "HerdrQR", code: 1, userInfo: [NSLocalizedDescriptionKey: "无法打开相机"])))
+      finish(.failure(NSError(domain: "HerdrQR", code: 1, userInfo: [NSLocalizedDescriptionKey: "Can't open the camera"])))
       return
     }
     session.addInput(input)
@@ -580,14 +580,14 @@ private final class QRScannerController: UIViewController, AVCaptureMetadataOutp
     view.addSubview(bar)
 
     let title = UILabel()
-    title.text = "扫描 Mac 上的配对二维码"
+    title.text = "Scan the pairing QR code on your Mac"
     title.textColor = .white
     title.font = .systemFont(ofSize: 16, weight: .semibold)
     title.translatesAutoresizingMaskIntoConstraints = false
     bar.addSubview(title)
 
     let close = UIButton(type: .system)
-    close.setTitle("取消", for: .normal)
+    close.setTitle("Cancel", for: .normal)
     close.setTitleColor(.systemBlue, for: .normal)
     close.titleLabel?.font = .systemFont(ofSize: 17, weight: .medium)
     close.addTarget(self, action: #selector(cancelTapped), for: .touchUpInside)

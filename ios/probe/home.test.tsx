@@ -11,20 +11,20 @@ test("inbox groups by what each terminal needs", async () => {
   await app.waitFor("id:pair-link", { timeout: 15000 });
   await app.paste("id:pair-link", { text: cfg.link });
   await app.submit("id:pair-link");
-  await app.waitFor("text:需要你", { timeout: 20000 });
+  await app.waitFor("text:Needs you", { timeout: 20000 });
   await app.wait(500);
 
   const t = app.texts();
   const at = (s: string) => t.indexOf(s);
   // Groups in order: needs you → done → idle (fake-desktop has no working terminal left by now).
-  expect(at("需要你")).toBeGreaterThan(-1);
-  expect(at("完成")).toBeGreaterThan(at("需要你"));
-  expect(at("空闲")).toBeGreaterThan(at("完成"));
+  expect(at("Needs you")).toBeGreaterThan(-1);
+  expect(at("Done")).toBeGreaterThan(at("Needs you"));
+  expect(at("Idle")).toBeGreaterThan(at("Done"));
   // A blocked permission prompt is a dot on screen and says so to VoiceOver; codex's finished message sits under 完成.
-  expect(t).not.toContain("等你确认");
-  expect(app.shows("label:herdr-relay · tmp，等你确认，要运行 npm test 吗？")).toBe(true);
-  expect(at("测试全部通过")).toBeGreaterThan(at("完成"));
-  expect(at("测试全部通过")).toBeLessThan(at("空闲"));
+  expect(t).not.toContain("Needs approval");
+  expect(app.shows("label:herdr-relay · tmp, Needs approval, 要运行 npm test 吗？")).toBe(true);
+  expect(at("测试全部通过")).toBeGreaterThan(at("Done"));
+  expect(at("测试全部通过")).toBeLessThan(at("Idle"));
   // The address is not shown as a time.
   expect(t.some((s) => /^t(?=[0-9a-z]*[0-9])[0-9a-z]{2,4}$/.test(s))).toBe(false);
 

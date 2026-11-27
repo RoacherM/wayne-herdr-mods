@@ -150,7 +150,7 @@ export class Link extends EventTarget {
     try { ws.close(); } catch {}
     this.cipher = null;
     this.hs = null;
-    this.failAll('连接已断开');
+    this.failAll('Disconnected');
     if (!this.closed) this.emit('dropped', detail);
     if (this.closed) return;
     if (this.socket) { this.close(); this.setStatus('offline', { reason: 'network' }); return; } // one use only
@@ -209,7 +209,7 @@ export class Link extends EventTarget {
       }
       this.marks.sawOffline = true;
       this.cipher = null;
-      this.failAll('电脑离线');
+      this.failAll('Mac is offline');
       this.setStatus('offline', { reason: 'desktop' });
     }
   }
@@ -268,7 +268,7 @@ export class Link extends EventTarget {
   /** (Re)start the handshake: the desktop may have restarted and lost our session. */
   hello(ws) {
     this.marks.tHello = Date.now();
-    this.failAll('电脑已重新连接');
+    this.failAll('Mac reconnected');
     this.cipher = null;
     this.hs = phoneHandshake(this.deviceKeys, this.desktopKey);
     ws.send(this.hs.hello);
@@ -305,13 +305,13 @@ export class Link extends EventTarget {
   notify(m, p = {}) { if (this.status === 'ready') this.send({ m, p }); }
 
   rpc(m, p = {}, timeoutMs = 30_000) {
-    if (this.status !== 'ready') return Promise.reject(new Error(this.status === 'offline' ? '电脑离线' : '尚未连接'));
+    if (this.status !== 'ready') return Promise.reject(new Error(this.status === 'offline' ? 'Mac is offline' : 'Not connected'));
     const id = this.nextId++;
     const heard = this.fromDesktop ?? 0;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error('请求超时'));
+        reject(new Error('Request timed out'));
         // Not a single frame from the desktop since: the path is dead though the relay still pongs.
         if (this.status === 'ready' && (this.fromDesktop ?? 0) === heard) this.drop(this.ws, { reason: 'rpc_timeout' });
       }, timeoutMs);
@@ -332,7 +332,7 @@ export class Link extends EventTarget {
     clearInterval(this.pingTimer);
     globalThis.document?.removeEventListener('visibilitychange', this.onVisible);
     globalThis.window?.removeEventListener('online', this.onVisible);
-    this.failAll('已断开');
+    this.failAll('Disconnected');
     try { this.ws?.close(); } catch {}
   }
 }

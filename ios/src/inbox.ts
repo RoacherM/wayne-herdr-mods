@@ -3,9 +3,9 @@
 import type { List, Space, Terminal } from "./conn";
 
 export const KIND_TEXT: Record<string, string> = {
-  permission: "等你确认",
-  question: "在问你",
-  auth: "要登录",
+  permission: "Needs approval",
+  question: "Has a question",
+  auth: "Needs login",
 };
 
 export const base = (p?: string | null) => (p ? p.replace(/\/+$/, "").split("/").pop() || p : "");
@@ -13,7 +13,7 @@ export const base = (p?: string | null) => (p ? p.replace(/\/+$/, "").split("/")
 export function formatRelTime(ms?: number | null, now = Date.now()): string {
   if (!ms || ms <= 0) return "";
   const sec = Math.floor(Math.max(0, now - ms) / 1000);
-  if (sec < 60) return "刚刚";
+  if (sec < 60) return "now";
   const min = Math.floor(sec / 60);
   if (min < 60) return `${min}m`;
   const hr = Math.floor(min / 60);
@@ -29,15 +29,15 @@ export function spaceName(space: Space, byAddr: Map<string, Terminal>) {
       if (w) return w.replace(/ \/ \d+$/, "");
     }
   }
-  return base(space.folder) || "工作区";
+  return base(space.folder) || "Workspace";
 }
 
 export type Group = "needs" | "done" | "working" | "idle";
 export const GROUPS: { id: Group; title: string }[] = [
-  { id: "needs", title: "需要你" },
-  { id: "done", title: "完成" },
-  { id: "working", title: "工作中" },
-  { id: "idle", title: "空闲" },
+  { id: "needs", title: "Needs you" },
+  { id: "done", title: "Done" },
+  { id: "working", title: "Working" },
+  { id: "idle", title: "Idle" },
 ];
 export const groupOf = (t: Terminal): Group =>
   t.state === "blocked" || t.state === "error" ? "needs" : t.state === "done" ? "done" : t.state === "working" ? "working" : "idle";
@@ -65,8 +65,8 @@ function spaceTitles(list: List): Map<string, string> {
 
 /** What a terminal waits for, in words (not only a color). */
 function badgeOf(t: Terminal): InboxRow["badge"] {
-  if (t.state === "blocked") return { label: KIND_TEXT[t.kind ?? ""] ?? "需要你", tone: "warn" };
-  if (t.state === "error") return { label: "出错", tone: "bad" };
+  if (t.state === "blocked") return { label: KIND_TEXT[t.kind ?? ""] ?? "Needs you", tone: "warn" };
+  if (t.state === "error") return { label: "Error", tone: "bad" };
   return null;
 }
 
@@ -107,11 +107,22 @@ export function inbox(list: List, now = Date.now()) {
   }));
 }
 
-/** The line under the title: the Mac's name, and words only when something is wrong. `state` picks its mark. */
-export function macLine(o: { name: string; status: string; core?: string; problem?: string }) {
-  if (o.status === "ready" && o.core && o.core !== "online") return { text: `${o.name} · herdr 未运行`, state: "down" as const };
-  if (o.status === "ready") return { text: o.name, state: "up" as const };
-  if (o.status === "offline") return { text: `${o.name} · 离线`, state: "down" as const };
-  if (o.status === "error") return { text: o.problem || `${o.name} · 连接出错`, state: "down" as const };
-  return { text: `${o.name}…`, state: "busy" as const };
+/** A Mac's name without its owner (`ByronWayne的 MacBook Pro`, `ByronWayne’s Mac mini` → `MacBook Pro`, `Mac mini`). */
+export function shortName(name: string): string {
+  const short = name.replace(/^.+?(?:的|['’]s)\s*/u, "").trim();
+  return short || name;
+}
+
+/** Which picture a Mac gets: a laptop for a MacBook, a desktop for the rest. */
+export const macIcon = (name: string): "laptop" | "desktop" => (/macbook/i.test(name) ? "laptop" : "desktop");
+
+/** How many of a Mac's terminals need you. */
+export const needsCount = (list?: List) => list?.terminals.filter((t) => groupOf(t) === "needs").length ?? 0;
+
+/** What the list says when it has no rows. */
+export function emptyText(o: { status: string; core?: string; problem?: string }): string {
+  if (o.status === "ready") return o.core && o.core !== "online" ? "herdr isn't running" : "No terminals";
+  if (o.status === "offline") return "Offline";
+  if (o.status === "error") return o.problem || "Can't connect";
+  return "Connecting…";
 }

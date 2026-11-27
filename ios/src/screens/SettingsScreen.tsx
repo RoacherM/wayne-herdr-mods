@@ -1,41 +1,31 @@
-// Settings, a page of its own pushed from the inbox's ⚙ (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」):
-// which Mac, pairing and removing Macs, notifications, appearance.
-import { computed, safeArea, Scroll, signal, Text, View } from "nsh";
-import { AlertDialog, Button, Input, NavPage } from "nsh/base";
+// The Settings tab of the home dock (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」): which Mac, pairing and
+// removing Macs, notifications, appearance. Rows are list.tsx's, on shadcn-nsh's parts.
+import { computed, safeArea, Scroll, signal, View } from "nsh";
+import type { JSX } from "nsh/types";
+import { AlertDialog, Button, Input } from "nsh/base";
+import { Bell, BellRing, Check, Globe, Laptop, Monitor, ScanLine, Search, SlidersHorizontal, SunMoon, Trash } from "lucide";
 import {
   addingMac, connVia, desktops, disableNotifications, enableNotifications, forget, info, macStatuses,
   notifyEnabled, notifyPermission, paired, refreshNotifyStatus, sendTestNotification, status, switchDesktop,
   type Saved,
 } from "../conn";
-import {
-  AppSwitch, BottomSheet, fitDetent, GlassCapsule, GlassCircle, Icon, RowDivider, SettingsGroup, SettingsRow,
-  STATUS_TEXT, tapHaptic,
-} from "../ui/controls";
-import bellIcon from "../../assets/bell.svg";
-import brushIcon from "../../assets/brush.svg";
-import checkIcon from "../../assets/check.svg";
-import chevronIcon from "../../assets/chevron.svg";
-import clockIcon from "../../assets/clock.svg";
-import globeIcon from "../../assets/globe.svg";
-import monitorIcon from "../../assets/monitor.svg";
-import scanIcon from "../../assets/scan.svg";
-import searchIcon from "../../assets/search.svg";
-import slidersIcon from "../../assets/sliders.svg";
-import trashIcon from "../../assets/trash.svg";
-import userIcon from "../../assets/user.svg";
+import { BottomSheet, fitDetent, GlassCapsule, STATUS_TEXT, tapHaptic } from "../ui/controls";
+import { ListGroup, ListRow, PageTitle, RowIcon, SwitchRow, ValueRow } from "../ui/list";
+import { Icon } from "@/lib/ui/icons";
+import { density } from "@/lib/ui/surface";
+import { colors } from "@/lib/ui/theme";
 
 export type AppearancePref = "system" | "dark" | "light";
 
 const APPEARANCE_LABEL: Record<AppearancePref, string> = {
-  system: "跟随系统",
-  dark: "深色",
-  light: "浅色",
+  system: "System",
+  dark: "Dark",
+  light: "Light",
 };
 
-export function SettingsScreen(props: {
+export function SettingsTab(props: {
   appearance: () => AppearancePref;
   onChangeAppearance: (next: AppearancePref) => void;
-  onBack: () => void;
 }) {
   const setSearchOpen = signal<boolean>(false);
   const setQuery = signal<string>("");
@@ -58,10 +48,10 @@ export function SettingsScreen(props: {
     tapHaptic();
     try {
       await sendTestNotification();
-      testResult.set("已发送");
+      testResult.set("Sent");
       setTimeout(() => testResult.set(""), 1800);
     } catch (e: any) {
-      testResult.set(e.message ? "失败" : "");
+      testResult.set(e.message ? "Failed" : "");
       setTimeout(() => testResult.set(""), 2000);
     }
   }
@@ -71,11 +61,11 @@ export function SettingsScreen(props: {
     const target = desktops().find((d) => d.desktopId === desktopId) ?? paired();
     const name = target?.desktopName || "Mac";
     const res = await AlertDialog.show({
-      title: "移除当前电脑？",
-      description: `需要重新扫码才能连接 ${name}。`,
+      title: "Remove this Mac?",
+      description: `You'll need to scan again to connect ${name}.`,
       actions: [
-        { id: "cancel", label: "取消", role: "cancel" },
-        { id: "remove", label: "移除", role: "destructive" },
+        { id: "cancel", label: "Cancel", role: "cancel" },
+        { id: "remove", label: "Remove", role: "destructive" },
       ],
     });
     if (res.action === "remove") {
@@ -88,206 +78,237 @@ export function SettingsScreen(props: {
     return !q || keywords.toLowerCase().includes(q);
   }
 
-  return (
-    <NavPage title="设置" headerVisible={false}>
-      <View class="relative flex-1 bg-background pt-[env(safe-area-inset-top)]">
-        <View class="flex-row items-center justify-between pt-2 pr-4 pb-1 pl-3.5">
-          <GlassCircle onPress={() => { tapHaptic(); props.onBack(); }} size={42} accessibilityLabel="返回" testID="settings-back">
-            <View style={{ rotate: "180deg" }}>
-              <Icon src={chevronIcon} size={20} class="tint-foreground" />
-            </View>
-          </GlassCircle>
-          <GlassCapsule class="h-[42px] gap-0.5 px-1">
-            <Button
-              onPress={() => { tapHaptic(); picker.set("appearance"); }}
-              class="h-9 w-10 items-center justify-center rounded-full active:bg-secondary"
-              accessibilityLabel="外观"
-            >
-              <Icon src={slidersIcon} size={19} class="tint-foreground" />
-            </Button>
-            <Button
-              onPress={() => {
-                tapHaptic();
-                const next = !setSearchOpen();
-                setSearchOpen.set(next);
-                if (!next) setQuery.set("");
-              }}
-              class="h-9 w-10 items-center justify-center rounded-full active:bg-secondary"
-              accessibilityLabel="搜索设置"
-            >
-              <Icon src={searchIcon} size={19} class="tint-foreground" />
-            </Button>
-          </GlassCapsule>
-        </View>
-        <Text class="pt-2 pr-4 pb-3 pl-5 text-[32px] font-bold tracking-[-0.02em] text-foreground">设置</Text>
+  /** A row of a group: the words a search matches, and the row, told whether it is the group's first. */
+  type Setting = { keys: string; row: (first: boolean) => JSX.Element };
 
-        <If when={setSearchOpen()}>
-          <View class="px-[18px] pb-3">
-            <GlassCapsule class="h-11 gap-2.5 px-3.5">
-              <Icon src={searchIcon} size={17} class="tint-muted-foreground" />
-              <Input
-                value={setQuery()}
-                onChange={(e) => setQuery.set(e.value)}
-                placeholder="搜索设置"
-                autoCapitalize="none"
-                autoCorrect={false}
-                class="flex-1 text-[16px] text-foreground"
-              />
-            </GlassCapsule>
-          </View>
-        </If>
-
-        <Scroll class="flex-1" contentClass="gap-5 px-4 pt-1" contentStyle={{ paddingBottom: safeArea().bottom + 24 }}>
-          <SettingsGroup title="连接">
-            {matchSetting("当前电脑 mac") ? (
-              <SettingsRow
-                icon={userIcon}
-                label="当前电脑"
+  /** The groups, each with the rows the search leaves; a group with none left is not drawn. */
+  const groups = computed(() => {
+    const all: { title?: string; rows: Setting[] }[] = [
+      {
+        title: "Connection",
+        rows: [
+          {
+            keys: "current mac computer",
+            row: (first) => (
+              <ListRow
+                first={first}
+                leading={<RowIcon icon={Laptop} />}
+                label="Current Mac"
                 value={macName()}
+                chevron
                 onPress={() => { tapHaptic(); picker.set("macs"); }}
               />
-            ) : null}
-            {matchSetting("当前电脑 mac") && matchSetting("已配对电脑 环境") ? <RowDivider /> : null}
-            {matchSetting("已配对电脑 环境") ? (
-              <SettingsRow
-                icon={monitorIcon}
-                label="已配对电脑"
+            ),
+          },
+          {
+            keys: "paired macs computers",
+            row: (first) => (
+              <ListRow
+                first={first}
+                leading={<RowIcon icon={Monitor} />}
+                label="Paired Macs"
                 value={String(desktops().length)}
+                chevron
                 onPress={() => { tapHaptic(); picker.set("macs"); }}
               />
-            ) : null}
-            {matchSetting("已配对电脑 环境") && matchSetting("通知 推送") ? <RowDivider /> : null}
-            {matchSetting("通知 推送") ? (
-              <SettingsRow
-                icon={bellIcon}
-                label="通知"
-                trailing={
-                  <AppSwitch
-                    checked={pushOn()}
-                    onChange={toggleNotify}
-                    accessibilityLabel="状态通知"
-                    testID="toggle-notify"
-                  />
-                }
+            ),
+          },
+          {
+            keys: "notifications push alerts",
+            row: (first) => (
+              <SwitchRow
+                first={first}
+                leading={<RowIcon icon={Bell} />}
+                label="Notifications"
+                checked={pushOn()}
+                onChange={toggleNotify}
+                testID="toggle-notify"
               />
-            ) : null}
-          </SettingsGroup>
-
-          <SettingsGroup>
-            {matchSetting("外观 深色 浅色 主题") ? (
-              <SettingsRow
-                icon={brushIcon}
-                label="外观"
+            ),
+          },
+        ],
+      },
+      {
+        rows: [
+          {
+            keys: "appearance dark light theme",
+            row: (first) => (
+              <ListRow
+                first={first}
+                leading={<RowIcon icon={SunMoon} />}
+                label="Appearance"
                 value={APPEARANCE_LABEL[props.appearance()]}
+                chevron
                 onPress={() => { tapHaptic(); picker.set("appearance"); }}
                 testID="settings-appearance"
               />
-            ) : null}
-            {matchSetting("外观 深色 浅色 主题") && matchSetting("中继 直连 通道") ? <RowDivider /> : null}
-            {matchSetting("中继 直连 通道") ? (
-              <SettingsRow
-                icon={globeIcon}
-                label="连接通道"
-                value={connVia() === "direct" ? "局域网直连" : (paired()?.relay ?? "中继").replace(/^https?:\/\//, "")}
-                showChevron={false}
+            ),
+          },
+          {
+            keys: "connected via relay direct lan network",
+            row: (first) => (
+              <ValueRow
+                first={first}
+                leading={<RowIcon icon={Globe} />}
+                label="Connected via"
+                value={connVia() === "direct" ? "Local network" : (paired()?.relay ?? "Relay").replace(/^https?:\/\//, "")}
               />
-            ) : null}
-            {matchSetting("中继 直连 通道") && matchSetting("发送测试通知") ? <RowDivider /> : null}
-            {matchSetting("发送测试通知") ? (
-              <SettingsRow
-                icon={clockIcon}
-                label="发送测试通知"
+            ),
+          },
+          {
+            keys: "send test notification",
+            row: (first) => (
+              <ListRow
+                first={first}
+                leading={<RowIcon icon={BellRing} />}
+                label="Send test notification"
                 value={testResult()}
                 onPress={runTestNotify}
                 testID="test-notify"
               />
-            ) : null}
-          </SettingsGroup>
-
-          <SettingsGroup title="设备">
-            {matchSetting("配对新电脑 扫码") ? (
-              <SettingsRow
-                icon={scanIcon}
-                label="配对新电脑"
+            ),
+          },
+        ],
+      },
+      {
+        title: "Devices",
+        rows: [
+          {
+            keys: "pair new mac scan qr",
+            row: (first) => (
+              <ListRow
+                first={first}
+                leading={<RowIcon icon={ScanLine} tone="brand" />}
+                label="Pair a Mac"
+                tone="brand"
                 onPress={() => { tapHaptic(); addingMac.set(true); }}
                 testID="add-mac"
               />
-            ) : null}
-            {matchSetting("配对新电脑 扫码") && matchSetting("移除当前电脑 解绑") ? <RowDivider /> : null}
-            {matchSetting("移除当前电脑 解绑") ? (
-              <SettingsRow
-                icon={trashIcon}
-                label="移除当前电脑"
+            ),
+          },
+          {
+            keys: "remove forget unpair mac",
+            row: (first) => (
+              <ListRow
+                first={first}
+                leading={<RowIcon icon={Trash} tone="danger" />}
+                label="Remove this Mac"
                 tone="danger"
                 onPress={() => confirmForget()}
                 testID="forget-mac"
               />
-            ) : null}
-          </SettingsGroup>
-        </Scroll>
+            ),
+          },
+        ],
+      },
+    ];
+    return all
+      .map((g) => ({ title: g.title, rows: g.rows.filter((r) => matchSetting(r.keys)) }))
+      .filter((g) => g.rows.length);
+  });
 
-        <BottomSheet
-          open={picker() === "macs"}
-          onClose={() => picker.set(null)}
-          title="已配对电脑"
-          detents={fitDetent(desktops().length, 52, 58)}
-        >
-          <Scroll class="flex-1" contentClass="pb-8">
-            {desktops().map((d: Saved) => {
-              const active = d.desktopId === paired()?.desktopId;
-              const st = active ? status() : (macStatuses()[d.desktopId] ?? "idle");
-              return (
-                <Button
-                  onPress={() => { tapHaptic(); switchDesktop(d.desktopId); picker.set(null); }}
-                  class="min-h-[52px] flex-row items-center justify-between gap-3 px-5 active:bg-secondary/60"
-                  testID={`mac-${d.desktopId}`}
-                >
-                  <View class="flex-1 gap-0.5">
-                    <Text class="text-[16.5px] font-medium text-foreground" style={{ numberOfLines: 1 }}>
-                      {d.desktopName || "Mac"}
-                    </Text>
-                    <Text class="text-[13px] text-muted-foreground">
-                      {STATUS_TEXT[st] ?? st}
-                    </Text>
-                  </View>
-                  {active ? <Icon src={checkIcon} size={18} class="tint-accent" /> : null}
-                </Button>
-              );
-            })}
-            <Button
-              onPress={() => { tapHaptic(); picker.set(null); addingMac.set(true); }}
-              class="mt-2 min-h-[50px] flex-row items-center gap-3 px-5 active:bg-secondary/60"
-            >
-              <Icon src={scanIcon} size={18} class="tint-accent" />
-              <Text class="text-[16px] font-medium text-accent">配对新电脑</Text>
-            </Button>
-          </Scroll>
-        </BottomSheet>
-
-        <BottomSheet
-          open={picker() === "appearance"}
-          onClose={() => picker.set(null)}
-          title="外观"
-          detents={[{ fraction: 0.36 }]}
-        >
-          <View class="pb-6">
-            {(["system", "dark", "light"] as AppearancePref[]).map((mode) => (
-              <Button
-                onPress={() => {
-                  tapHaptic();
-                  props.onChangeAppearance(mode);
-                  picker.set(null);
-                }}
-                class="min-h-[50px] flex-row items-center justify-between px-5 active:bg-secondary/60"
-                testID={`appearance-${mode}`}
-              >
-                <Text class="text-[16.5px] text-foreground">{APPEARANCE_LABEL[mode]}</Text>
-                {props.appearance() === mode ? <Icon src={checkIcon} size={18} class="tint-accent" /> : null}
-              </Button>
-            ))}
-          </View>
-        </BottomSheet>
+  return (
+    <View class="relative flex-1">
+      <View class="flex-row items-center justify-end pt-2 pr-4 pb-1 pl-3.5">
+        <GlassCapsule class="h-[42px] gap-0.5 px-1">
+          <Button
+            onPress={() => { tapHaptic(); picker.set("appearance"); }}
+            class="h-9 w-10 items-center justify-center rounded-full active:bg-secondary"
+            accessibilityLabel="Appearance"
+          >
+            <Icon icon={SlidersHorizontal} size={19} tint={colors.foreground} />
+          </Button>
+          <Button
+            onPress={() => {
+              tapHaptic();
+              const next = !setSearchOpen();
+              setSearchOpen.set(next);
+              if (!next) setQuery.set("");
+            }}
+            class="h-9 w-10 items-center justify-center rounded-full active:bg-secondary"
+            accessibilityLabel="Search settings"
+          >
+            <Icon icon={Search} size={19} tint={colors.foreground} />
+          </Button>
+        </GlassCapsule>
       </View>
-    </NavPage>
+      <PageTitle>Settings</PageTitle>
+
+      <If when={setSearchOpen()}>
+        <View class="px-4 pt-3">
+          <GlassCapsule class="h-11 gap-2.5 px-3.5">
+            <Icon icon={Search} size={17} tint={colors.mutedForeground} />
+            <Input
+              value={setQuery()}
+              onChange={(e) => setQuery.set(e.value)}
+              placeholder="Search settings"
+              autoCapitalize="none"
+              autoCorrect={false}
+              class="flex-1 text-[16px] text-foreground"
+            />
+          </GlassCapsule>
+        </View>
+      </If>
+
+      <Scroll class="flex-1" contentStyle={{ paddingBottom: safeArea().bottom + 108 }}>
+        {groups().map((g) => (
+          <ListGroup title={g.title}>{g.rows.map((r, i) => r.row(i === 0))}</ListGroup>
+        ))}
+      </Scroll>
+
+      <BottomSheet
+        open={picker() === "macs"}
+        onClose={() => picker.set(null)}
+        title="Paired Macs"
+        detents={fitDetent(desktops().length + 1, 62)}
+      >
+        <Scroll class="flex-1" contentStyle={{ paddingHorizontal: density.pad + 4, paddingBottom: 32 }}>
+          {desktops().map((d: Saved, i) => {
+            const active = d.desktopId === paired()?.desktopId;
+            const st = active ? status() : (macStatuses()[d.desktopId] ?? "idle");
+            return (
+              <ListRow
+                first={i === 0}
+                label={d.desktopName || "Mac"}
+                detail={STATUS_TEXT[st] ?? st}
+                trailing={active ? <Icon icon={Check} size={18} tint={colors.brand} /> : undefined}
+                onPress={() => { tapHaptic(); switchDesktop(d.desktopId); picker.set(null); }}
+                testID={`mac-${d.desktopId}`}
+              />
+            );
+          })}
+          <ListRow
+            first={false}
+            leading={<RowIcon icon={ScanLine} tone="brand" />}
+            label="Pair a Mac"
+            tone="brand"
+            onPress={() => { tapHaptic(); picker.set(null); addingMac.set(true); }}
+          />
+        </Scroll>
+      </BottomSheet>
+
+      <BottomSheet
+        open={picker() === "appearance"}
+        onClose={() => picker.set(null)}
+        title="Appearance"
+        detents={fitDetent(3, 50)}
+      >
+        <View style={{ paddingHorizontal: density.pad + 4, paddingBottom: 24 }}>
+          {(["system", "dark", "light"] as AppearancePref[]).map((mode, i) => (
+            <ListRow
+              first={i === 0}
+              label={APPEARANCE_LABEL[mode]}
+              trailing={props.appearance() === mode ? <Icon icon={Check} size={18} tint={colors.brand} /> : undefined}
+              onPress={() => {
+                tapHaptic();
+                props.onChangeAppearance(mode);
+                picker.set(null);
+              }}
+              testID={`appearance-${mode}`}
+            />
+          ))}
+        </View>
+      </BottomSheet>
+    </View>
   );
 }

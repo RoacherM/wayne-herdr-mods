@@ -161,9 +161,9 @@ test('F10: more inputs than QUEUE_MAX while down: the rest are counted and repor
 
 test('the link is lost during term.open → no "cannot open"; it opens again once the link is back', () => {
   let { st, effects } = run([{ type: 'link', ready: true }, { type: 'fit', fit: F }, { type: 'view' },
-    { type: 'link', ready: false }, { type: 'openFailed', message: '连接已断开', epoch: 1 }]);
+    { type: 'link', ready: false }, { type: 'openFailed', message: 'Disconnected', epoch: 1 }]);
   assert.equal(st.phase, 'waiting');
-  assert.ok(!of(effects, 'notice').some((e) => e.text.startsWith('打不开')));
+  assert.ok(!of(effects, 'notice').some((e) => e.text.startsWith("Can't open")));
   ({ effects } = run([{ type: 'link', ready: true }], st));
   assert.deepEqual(of(effects, 'rpc', 'term.open').map((e) => e.epoch), [2]);
 });
@@ -182,7 +182,7 @@ test('F4: the link moved to another connection while term.open was out → opene
 
 test('F4: link lost and back while term.open was out → opened again at once; the old failure changes nothing', () => {
   const { st, effects } = run([{ type: 'link', ready: true }, { type: 'view' }, { type: 'link', ready: false },
-    { type: 'link', ready: true }, { type: 'openFailed', message: '连接已断开', epoch: 1 }]);
+    { type: 'link', ready: true }, { type: 'openFailed', message: 'Disconnected', epoch: 1 }]);
   assert.deepEqual(of(effects, 'rpc', 'term.open').map((e) => e.epoch), [1, 2]);
   assert.deepEqual(of(effects, 'notice'), []);
   assert.equal(st.phase, 'opening');
@@ -254,7 +254,7 @@ test('step never changes the state it was given', () => {
 
 test('term.open failed on an older connection (the link moved meanwhile) → no notice, open again on this one', () => {
   const { st, effects } = run([{ type: 'link', ready: true }, { type: 'view' }, { type: 'link', ready: true, renewed: true },
-    { type: 'openFailed', message: '连接已断开', epoch: 1 }]);
+    { type: 'openFailed', message: 'Disconnected', epoch: 1 }]);
   assert.deepEqual(of(effects, 'notice'), []);
   assert.deepEqual(of(effects, 'rpc', 'term.open').map((e) => e.epoch), [1, 2]);
   assert.equal(st.phase, 'opening');

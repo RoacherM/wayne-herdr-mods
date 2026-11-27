@@ -1,14 +1,12 @@
-import { colorScheme, host, Image, platform, reduceMotion, safeArea, Text, token, View, windowSize } from "nsh";
+import { colorScheme, host, Image, platform, safeArea, Text, token, View, windowSize } from "nsh";
 import type { JSX, SheetDetent, ViewStyle } from "nsh/types";
-import { Button, Sheet, Switch as BaseSwitch } from "nsh/base";
+import { Button, Sheet } from "nsh/base";
 import { Haptics, isAvailable as mobileAvailable } from "nsh/mobile";
 import type { Terminal } from "../conn";
 import { base, formatRelTime, KIND_TEXT, spaceName } from "../inbox";
 import { PROG_ICONS } from "../prog-icons";
 
 export { base, formatRelTime, KIND_TEXT, spaceName };
-import chevronIcon from "../../assets/chevron.svg";
-import spinnerIcon from "../../assets/spinner.svg";
 import xIcon from "../../assets/x.svg";
 
 const MAJOR_OS = Number(String(platform.version ?? "0").split(".")[0]) || 0;
@@ -42,20 +40,12 @@ export const CARD_CURVE: ViewStyle = {
   borderCurve: "continuous",
 };
 
-export const STATE_TEXT: Record<string, string> = {
-  blocked: "等你处理",
-  working: "工作中",
-  done: "完成",
-  idle: "空闲",
-  error: "出错",
-};
-
 export const STATUS_TEXT: Record<string, string> = {
-  connecting: "连接中…",
-  offline: "电脑离线",
-  ready: "已连接",
-  error: "连接出错",
-  idle: "未连接",
+  connecting: "Connecting…",
+  offline: "Offline",
+  ready: "Connected",
+  error: "Can't connect",
+  idle: "Not connected",
 };
 
 const SHELLS = new Set([
@@ -67,15 +57,6 @@ const ALIASES: Record<string, string> = {
   agy: "antigravity",
   "cursor-agent": "cursor",
 };
-
-const BADGE_CLASSES: [string, string][] = [
-  ["bg-badge-0", "text-badge-0-fg"],
-  ["bg-badge-1", "text-badge-1-fg"],
-  ["bg-badge-2", "text-badge-2-fg"],
-  ["bg-badge-3", "text-badge-3-fg"],
-  ["bg-badge-4", "text-badge-4-fg"],
-  ["bg-badge-5", "text-badge-5-fg"],
-];
 
 export const tapHaptic = () => {
   if (mobileAvailable) {
@@ -101,26 +82,6 @@ export function monogramOf(label: string): string {
   const alnum = clean.replace(/[^A-Za-z0-9]/g, "");
   if (alnum.length >= 2) return alnum.slice(0, 2).toUpperCase();
   return clean.slice(0, 2).toUpperCase();
-}
-
-function hashSeed(str: string): number {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
-
-export function MonogramBadge(props: { label: string; size?: "sm" | "md" }) {
-  const idx = hashSeed(props.label) % BADGE_CLASSES.length;
-  const [bgCls, fgCls] = BADGE_CLASSES[idx];
-  const md = props.size === "md";
-  return (
-    <View
-      class={`items-center justify-center ${md ? "h-10 w-10 rounded-[11px]" : "mt-0.5 h-7 w-7 rounded-[8px]"} ${bgCls}`}
-      style={CARD_CURVE}
-    >
-      <Text class={`${md ? "text-[14px]" : "text-[11px]"} font-bold tracking-[0.02em] ${fgCls}`}>{monogramOf(props.label)}</Text>
-    </View>
-  );
 }
 
 export function Icon(props: { src: any; size?: number; class?: string }) {
@@ -202,185 +163,6 @@ export function GlassCapsule(props: {
   );
 }
 
-export function AppSwitch(props: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  accessibilityLabel: string;
-  testID?: string;
-}) {
-  return (
-    <BaseSwitch
-      checked={props.checked}
-      onChange={(e) => props.onChange(e.checked)}
-      accessibilityLabel={props.accessibilityLabel}
-      testID={props.testID}
-      hitSlop={8}
-      trackClass="h-[31px] w-[51px] justify-center rounded-full bg-secondary p-[2px] transition-colors duration-150 checked:bg-ok"
-      thumbClass="h-[27px] w-[27px] rounded-full bg-white shadow-sm transition-transform duration-150 checked:translate-x-[20px]"
-    />
-  );
-}
-
-export function SettingsGroup(props: { title?: string; children?: JSX.Element }) {
-  return (
-    <View class="gap-2">
-      {props.title ? (
-        <Text class="px-4 text-[13.5px] font-medium text-muted-foreground">{props.title}</Text>
-      ) : null}
-      <View class="overflow-hidden rounded-[22px] bg-card" style={CARD_CURVE}>
-        {props.children}
-      </View>
-    </View>
-  );
-}
-
-export function RowDivider() {
-  return <View class="ml-[54px] h-px bg-separator" />;
-}
-
-export function SettingsRow(props: {
-  icon: any;
-  label: string;
-  value?: string;
-  tone?: "default" | "danger";
-  onPress?: () => void;
-  trailing?: JSX.Element;
-  showChevron?: boolean;
-  testID?: string;
-}) {
-  const isDanger = props.tone === "danger";
-  const icoTint = isDanger ? "tint-destructive" : "tint-foreground";
-  const textCls = isDanger ? "text-destructive" : "text-card-foreground";
-  const inner = (
-    <View class="min-h-[52px] flex-row items-center gap-4 px-[18px] py-2">
-      <Icon src={props.icon} size={20} class={icoTint} />
-      <Text class={`flex-1 text-[16.5px] ${textCls}`} style={{ numberOfLines: 1 }}>
-        {props.label}
-      </Text>
-      {props.value ? (
-        <Text class="max-w-[160px] text-[15.5px] text-muted-foreground" style={{ numberOfLines: 1, fontVariant: ["tabular-nums"] }}>
-          {props.value}
-        </Text>
-      ) : null}
-      {props.trailing}
-      {props.showChevron !== false && !props.trailing ? (
-        <Icon src={chevronIcon} size={14} class="tint-chevron" />
-      ) : null}
-    </View>
-  );
-  if (!props.onPress) return inner;
-  return (
-    <Button
-      onPress={props.onPress}
-      testID={props.testID}
-      accessibilityLabel={props.label}
-      class="active:bg-secondary/70"
-    >
-      {inner}
-    </Button>
-  );
-}
-
-/** A list's section title, on the list's leading spine (inside the card's inset). */
-export function SectionHeader(props: { title: string; count?: number }) {
-  return (
-    <View class="flex-row items-baseline gap-1.5 px-6 pt-6 pb-2">
-      <Text class="text-[14px] font-semibold text-muted-foreground">{props.title}</Text>
-      {props.count != null && props.count > 1 ? (
-        <Text class="text-[13px] text-idle" style={{ fontVariant: ["tabular-nums"] }}>{String(props.count)}</Text>
-      ) : null}
-    </View>
-  );
-}
-
-/** A grouped card of rows: the rows' press wash stays inside its corners. */
-export function ListCard(props: { children?: JSX.Element }) {
-  return (
-    <View class="mx-4 overflow-hidden rounded-[22px] bg-card" style={CARD_CURVE}>
-      {props.children}
-    </View>
-  );
-}
-
-/** The divider between two rows of a card, from the text's spine (after the 40pt avatar). */
-export function CardDivider() {
-  return <View class="mr-4 ml-[70px] h-px bg-separator" />;
-}
-
-/** "Needs you" and the like: text on its status color, never color alone. */
-const NOTE_TONE = { muted: "text-muted-foreground", warn: "text-warn", bad: "text-bad" } as const;
-
-/** A terminal in the inbox: avatar · title + what it says / where it runs · a state dot and time. */
-export function SessionRow(props: {
-  avatar: string;
-  title: string;
-  note?: string;
-  noteTone?: "muted" | "warn" | "bad";
-  where: string;
-  term: Terminal;
-  badge?: { label: string; tone: "warn" | "bad" } | null;
-  mark?: "unread" | "working" | null;
-  time: string;
-  onPress: () => void;
-  testID?: string;
-}) {
-  const noteCls = props.note ? NOTE_TONE[props.noteTone ?? "muted"] : NOTE_TONE.muted;
-  return (
-    <Button
-      onPress={props.onPress}
-      testID={props.testID}
-      accessibilityLabel={[props.title, props.badge?.label, props.note].filter(Boolean).join("，")}
-      class="min-h-[68px] flex-row items-center gap-3.5 px-4 py-3 transition-colors duration-100 active:bg-secondary"
-    >
-      <MonogramBadge label={props.avatar} size="md" />
-      <View class="min-w-0 flex-1 gap-1">
-        <Text class="text-[16.5px] font-semibold tracking-[-0.01em] text-card-foreground" style={{ numberOfLines: 1 }}>
-          {props.title}
-        </Text>
-        <View class="flex-row items-center gap-1.5">
-          <ProgIcon t={props.term} size={13} tone="muted" />
-          <Text class={`flex-1 text-[14px] ${noteCls}`} style={{ numberOfLines: 1 }}>
-            {props.note || props.where}
-          </Text>
-        </View>
-      </View>
-      <View class="shrink-0 flex-row items-center gap-2.5">
-        {props.badge ? <View class={`h-2 w-2 rounded-full ${props.badge.tone === "bad" ? "bg-bad" : "bg-warn"}`} /> : null}
-        {props.mark === "unread" ? <View class="h-2 w-2 rounded-full bg-accent" accessibilityLabel="完成" /> : null}
-        {props.mark === "working" ? <Spinner label="工作中" /> : null}
-        {props.time ? (
-          <Text class="min-w-[30px] text-right text-[13.5px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-            {props.time}
-          </Text>
-        ) : null}
-      </View>
-    </Button>
-  );
-}
-
-const SPINNER_TINT = { accent: "tint-accent", term: "tint-term-muted" } as const;
-
-/**
- * A small turning ring: something is under way (working, 识别中…, reconnecting). Every busy circle is this
- * one: 2026-11-27 the terminal page drew the ring as a plain icon and it sat still as a quarter circle.
- * With reduced motion it is left out, not frozen: the words next to it say what is going on.
- */
-export function Spinner(props: { size?: number; tone?: keyof typeof SPINNER_TINT; label?: string }) {
-  const size = props.size ?? 14;
-  return (
-    <If when={!reduceMotion()}>
-      <View
-        class="animate-spin"
-        style={{ width: size, height: size }}
-        accessibilityLabel={props.label}
-        testID="spinner"
-      >
-        <Image src={spinnerIcon} class={SPINNER_TINT[props.tone ?? "accent"]} style={{ width: size, height: size }} />
-      </View>
-    </If>
-  );
-}
-
 /** A sheet's header (grabber + title row) and the room under its last row, in points. */
 const SHEET_CHROME = 86;
 
@@ -435,7 +217,7 @@ export function BottomSheet(props: {
               </Text>
             ) : null}
           </View>
-          <GlassCircle onPress={props.onClose} size={38} accessibilityLabel="关闭" testID="sheet-close">
+          <GlassCircle onPress={props.onClose} size={38} accessibilityLabel="Close" testID="sheet-close">
             <Icon src={xIcon} size={16} class="tint-foreground" />
           </GlassCircle>
         </View>

@@ -35,11 +35,11 @@ final class SelectionMenu: NSObject, @preconcurrency UIEditMenuInteractionDelega
 
   func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? {
     var actions: [UIMenuElement] = [
-      UIAction(title: "复制", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in self?.onAction("copy") },
-      UIAction(title: "全选", image: UIImage(systemName: "checkmark.rectangle.stack")) { [weak self] _ in self?.onAction("all") },
+      UIAction(title: "Copy", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in self?.onAction("copy") },
+      UIAction(title: "Select All", image: UIImage(systemName: "checkmark.rectangle.stack")) { [weak self] _ in self?.onAction("all") },
     ]
     if hasUrl {
-      actions.append(UIAction(title: "打开链接", image: UIImage(systemName: "safari")) { [weak self] _ in self?.onAction("open") })
+      actions.append(UIAction(title: "Open Link", image: UIImage(systemName: "safari")) { [weak self] _ in self?.onAction("open") })
     }
     return UIMenu(children: actions)
   }
