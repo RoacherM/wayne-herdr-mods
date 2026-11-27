@@ -34,13 +34,13 @@ Agent 自动处理规则：只认领 `Ready` 栏的条目；修完用 `git commi
 
 | ID | 领域 | 标题 | Commit | 测试 |
 |---|---|---|---|---|
-| [I-009](I-009-ios-double-selection-menu.md) | iOS 选区 | 长按只出现终端选区 + 系统菜单（复制 / 全选 / 打开链接），不再有 WebView 的 Copy/Translate | `1cb18ef` | `test/ios-host-grants.test.mjs`、`test/term-page-select.test.mjs`、iOS 27.2 模拟器 XCUITest 5/5；待装到真机长按 |
 | [I-006](I-006-ios-voice-release-before-start.md) | 语音 | 原生 App：`voice.start` 回来前松手，会录满 60 秒再输入 | `a30ac9a` | `test/voice-hold.test.mjs`、`nsh check`、`nsh test App.test.tsx`；待装到真机按一下 |
 
 ## 5. Done（最近已闭环，单卡已删）
 
 | ID | 领域 | 标题 | Commit | 测试 | 日期 |
 |---|---|---|---|---|---|
+| I-009 | iOS 选区 | 长按只出现终端选区 + 系统菜单（复制 / 全选 / 打开链接），不再有 WebView 的 Copy/Translate（`nsh.json` 未授权 `selection.*`；拖动手柄可被 DOM 选中） | `1cb18ef` | `test/ios-host-grants.test.mjs`、`test/term-page-select.test.mjs`、iOS 27.2 模拟器 XCUITest 5/5、真机确认 | 2026-11-27 |
 | I-008 | `herdr-app` / 宿主 | 观测面板：侧栏里把当前窗格的 agent、它的决定和子 agent 画成一张 git graph，数据全部来自 herdr-core（`records`、`parent`、标签） | `8062dea` | `test/board.test.mjs`、`test/board-layout.test.mjs`、`test/claude-hook.test.mjs`、`herdr-app check`；真窗口里的样子待用户看 | 2026-11-12 |
 | I-007 | 安全 / 配对 | 配对确认中途重发 hello，宿主把新密钥加进信任表（SAS 被绕过）（原编号与下面的 I-004 重复，改为 I-007） | `9a91256` | `test/e2e.test.mjs` | 2026-11-09 |
 | I-005 | 宿主流 | `Core.release()` 对没注册的通道不发 CLOSE，viewer 留在 herdr-core 里 | `5be9a9c` | `test/core-release.test.mjs`、`probe/release.mjs` | 2026-11-09 |

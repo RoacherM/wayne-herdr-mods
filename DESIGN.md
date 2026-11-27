@@ -474,7 +474,7 @@ Claude Code 自己怎么回应（`probe/wheel-batch.mjs`：复制一个旧会话
   1. `ios/nsh.json` 的 `capabilities.host` 没写 `selection.*`，nsh 原生拒绝 `host.call("selection.menu")`（`ERR_ACCESS_DENIED`），`TermScreen` 的 `.catch` 吞掉错误，Swift 从没收到请求。`log.write` 同样没授权，App 的 JS 日志一直没进 Swift 日志文件。现在授权 `selection.*` 和 `log.*`；`test/ios-host-grants.test.mjs` 检查 App 里每个 `host.call` / `host.post` 都已授权、且 Swift 有对应 `handle`。
   2. 页面里只有 `#host` 是 `user-select:none`，`#sel-ui` 的拖动手柄（`<i>` / `<b>`）可以被 DOM 选中。我们的长按 380 ms 时把手柄画在手指下，WebView 自己的长按稍后命中手柄，起了第二个 DOM 选区和它的菜单（模拟器里读到的 DOM 选区锚点正是 `B` / `I`，`user-select: text`）。现在 `html,body` 整页 `user-select:none`（`test/term-page-select.test.mjs`）。
   - 试过、无效、已删：Swift 在 `viewDidLayoutSubviews` 里把 WKWebView 的 `isTextInteractionEnabled` 设为 false（实测一直是 true，从没生效）；页面拦 `selectstart`（WebView 照样选中）。
-  - 模拟器复现：真 Swift 宿主 + 真 `TERM_HTML` 放进 nsh `<WebView>`，XCUITest 长按后读菜单项（脚手架在 `.scratch/i009/`，不入库）。旧代码 5 项全挂（菜单项是 `Copy` / `Translate`），新代码 5 项全过：只有 复制 / 全选（链接上多 打开链接）、复制写剪贴板后选区和菜单消失、全选后复制拿到整个缓冲区、打开链接、点空白清除。真机待装。
+  - 模拟器复现：真 Swift 宿主 + 真 `TERM_HTML` 放进 nsh `<WebView>`，XCUITest 长按后读菜单项（脚手架在 `.scratch/i009/`，不入库）。旧代码 5 项全挂（菜单项是 `Copy` / `Translate`），新代码 5 项全过：只有 复制 / 全选（链接上多 打开链接）、复制写剪贴板后选区和菜单消失、全选后复制拿到整个缓冲区、打开链接、点空白清除。真机（iOS 27，同日）用户确认。
 
 首屏可能比 `term.open` 的回复先到。页面在拿到流编号前先把输出存起来，拿到后再放（「终端会话状态机」的 `early`）。
 
