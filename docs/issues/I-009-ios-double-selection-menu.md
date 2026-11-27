@@ -1,7 +1,7 @@
 ---
 id: I-009
 title: 原生 App 长按选中：仍同时出现两套选区/菜单（WebView 自带 Copy/Translate + 终端自己的）
-status: ready
+status: verifying
 priority: P1
 subsystem: DESIGN.md「点击链接与长按选中文本」
 repo: self
@@ -24,7 +24,15 @@ Copy/Translate 菜单**，而不是我们接的系统菜单（`SelectionMenu` �
    并在 Swift 侧 `viewDidLayoutSubviews` 里递归把每个 `WKWebView` 的
    `configuration.preferences.isTextInteractionEnabled = false`（commit `74795ef`）。**用户实测仍然出现。**
 
-## 下一步怀疑点（未验证）
+## 结论（2026-11-27，`1cb18ef`，iOS 27.2 模拟器 + nsh 0.6.1 实测）
+两个原因，详见 DESIGN.md「点击链接与长按选中文本」：
+1. `ios/nsh.json` 没授权 `selection.*`：`host.call("selection.menu")` 被 nsh 以 `ERR_ACCESS_DENIED` 拒绝，
+   错误被吞，系统菜单从没出现。
+2. 只有 `#host` 不可选；我们画在手指下的拖动手柄（`#sel-ui` 的 `<i>` / `<b>`）可选，WebView 自己的长按选中了它们。
+已改：授权 `selection.*` / `log.*`，整页 `user-select:none`；删掉从没生效的 `isTextInteractionEnabled`。
+模拟器 XCUITest：旧代码 0/5，新代码 5/5。剩下：装到真机按下面的 verify 走一遍。
+
+## 当时的怀疑点（已排查，留作记录）
 - nsh 的 `<WebView>` 可能不是 `NshAppView` 的子视图（或在另一个 window/presented controller 里），
   所以 `disableWebTextInteraction(in: app)` 根本没碰到它。先打印/遍历确认那个 WKWebView 的真实位置。
 - `isTextInteractionEnabled` 在 iOS 27 上对已经创建的 WKWebView 可能不生效；需要在 nsh 创建 WebView
