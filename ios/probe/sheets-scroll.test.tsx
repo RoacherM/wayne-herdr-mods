@@ -15,29 +15,18 @@ test("list sheets reach their last row", async () => {
   await app.waitFor("id:new-term", { timeout: 20000 });
   await app.wait(1500);
   await app.screenshot("/tmp/shots/home.png");
-  for (let i = 0; i < 4; i++) await app.scroll("id:filter-space", 700);
+  for (let i = 0; i < 4; i++) await app.scroll("text:收件箱", 700);
   await app.wait(600);
   await app.screenshot("/tmp/shots/home-end.png");
 
   await app.press("id:new-term");
   await app.wait(900);
   await app.screenshot("/tmp/shots/new-term-open.png");
-  for (let i = 0; i < 3; i++) await app.drag("id:add-x1", { y: -400 });
+  for (let i = 0; i < 3; i++) await app.drag("text:storyforge-mcp", { y: -400 });
   await app.wait(800);
   await app.screenshot("/tmp/shots/new-term-end.png");
   await app.back();
   await app.wait(700);
-
-  await app.press("id:filter-space");
-  await app.wait(900);
-  await app.screenshot("/tmp/shots/spaces-open.png");
-  for (let i = 0; i < 3; i++) await app.drag("id:space-x1", { y: -400 });
-  await app.wait(800);
-  await app.screenshot("/tmp/shots/spaces-end.png");
-  await app.press("id:space-x11");
-  await app.wait(900);
-  expect(app.shows("text:选择工作区")).toBe(false);
-  await app.screenshot("/tmp/shots/home-filtered.png");
 
   await app.press("id:settings");
   await app.wait(800);
@@ -47,10 +36,11 @@ test("list sheets reach their last row", async () => {
   await app.press("id:appearance-light");
   await app.wait(900);
   await app.screenshot("/tmp/shots/settings-light.png");
-  await app.press("id:tab-sessions");
+  await app.press("id:settings-back");
   await app.wait(800);
   await app.screenshot("/tmp/shots/home-light.png");
   await app.press("id:settings");
+  await app.wait(800);
   await app.press("id:settings-appearance");
   await app.wait(700);
   await app.press("id:appearance-dark");

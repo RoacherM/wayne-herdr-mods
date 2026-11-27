@@ -2,18 +2,20 @@
 // different states, a herdr-app layout doc, and the host service on the local relay.
 //   npm run relay:dev   # in another shell
 //   node dev/fake-desktop.mjs          # prints a pairing link; auto-approves the pairing
+//   FAKE_SESSION=relay-ui-2 FAKE_NAME='Mac mini' node dev/fake-desktop.mjs   # a second Mac beside it
 // Ctrl-C stops the scratch core. Herdr.app's own core is never touched.
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openCore } from '../host/hc.js';
 import { controlCall, startService } from '../host/service.js';
+import { createState } from '../host/state.js';
 
 const RELAY = process.env.RELAY ?? 'http://127.0.0.1:8799';
 // REAL_VOICE=1 uses the key in the keychain (real recognition); otherwise a fake key just shows the mic.
 if (!process.env.REAL_VOICE) process.env.WAYNE_HERDR_MODS_VOLC_KEY ??= 'fake-key-for-ui';
-const SESSION = 'relay-ui';
+const SESSION = process.env.FAKE_SESSION ?? 'relay-ui';
 const r = (s) => `printf '\\033]7501;${s}\\033\\\\'`;
 const b64 = (s) => Buffer.from(s).toString('base64');
 
@@ -53,6 +55,11 @@ await mac.call('doc.set', { name: 'herdr-app', version: doc.version, value: { sp
 for (const t of [claude, shell, codex, logs]) await mac.call('terminal.attach', { terminal: t, cols: 110, rows: 34 });
 
 const dataDir = process.env.DATA_DIR ?? await mkdtemp(join(tmpdir(), 'herdr-relay-ui-'));
+if (process.env.FAKE_NAME) { // the name the phone shows for this Mac (state.json customName)
+  await createState({ dir: dataDir });
+  const file = join(dataDir, 'state.json');
+  await writeFile(file, JSON.stringify({ ...JSON.parse(await readFile(file, 'utf8')), customName: process.env.FAKE_NAME }, null, 2));
+}
 const svc = await startService({ relayUrl: RELAY, dataDir, coreOptions: { session: SESSION }, log: (m) => console.error(m) });
 for (;;) { const v = await controlCall(dataDir, 'status'); if (v.relay === 'online' && v.core === 'online') break; await new Promise((res) => setTimeout(res, 200)); }
 const start = await controlCall(dataDir, 'pair.start');

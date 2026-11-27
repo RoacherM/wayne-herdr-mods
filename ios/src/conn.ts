@@ -31,6 +31,8 @@ export const paired = signal<Saved | null>(null);
 export const desktops = signal<Saved[]>([]);
 export const addingMac = signal<boolean>(false);
 export const list = signal<List>({ terminals: [], layout: [] });
+/** Every paired Mac's last terminal list (desktopId -> list), active and background: the home inbox merges them. */
+export const lists = signal<Record<string, List>>({});
 export const info = signal<any>(null);
 export const activeTermAddress = signal<string | null>(null);
 /** +1 each time the link is ready on a new connection (with `status`, in one batch): streams on the old one are gone. */
@@ -169,6 +171,18 @@ export const rpc = async (m: string, p: any = {}, ms?: number) => {
   }
 };
 export const notify = (m: string, p: object = {}) => link?.notify(m, p);
+
+/** `rpc` on one paired Mac: the active link, or that Mac's background link. */
+export const rpcOn = async (desktopId: string, m: string, p: any = {}, ms?: number) => {
+  if (desktopId === paired()?.desktopId) return rpc(m, p, ms);
+  const bg = bgLinks.get(desktopId)?.link;
+  if (!bg) throw new Error("尚未连接");
+  return bg.rpc(m, p, ms);
+};
+
+function setMacList(desktopId: string, l: List) {
+  lists.set({ ...lists(), [desktopId]: l });
+}
 
 function setMacStatus(desktopId: string, st: string) {
   const cur = macStatuses();
@@ -412,7 +426,7 @@ async function saveAll(active: Saved | null, all: Saved[]) {
       bg.link?.close();
     }
     bgLinks.clear();
-    batch(() => { paired.set(null); desktops.set([]); addingMac.set(false); macStatuses.set({}); });
+    batch(() => { paired.set(null); desktops.set([]); addingMac.set(false); macStatuses.set({}); lists.set({}); });
     return;
   }
   await Storage.setItem(KEY, JSON.stringify({ ...active, desktops: all, push: notifyEnabled() }));
@@ -453,6 +467,7 @@ function syncBackgroundLinks(activeId: string | undefined, all: Saved[]) {
       try {
         const res = (await bl.rpc("terminals.list")) as List;
         if (Array.isArray(res?.terminals)) {
+          setMacList(d.desktopId, res);
           observeTerminals(d.desktopId, d.desktopName, res.terminals);
         }
       } catch {}
@@ -523,6 +538,7 @@ const refreshLoader = coalesceAsync(async () => {
     list.set(res);
     const cur = paired();
     if (cur && Array.isArray(res?.terminals)) {
+      setMacList(cur.desktopId, res);
       observeTerminals(cur.desktopId, cur.desktopName, res.terminals);
     }
   } catch { /* next terminals event or reconnect will refresh */ }
@@ -721,6 +737,8 @@ export async function forget(desktopId?: string) {
     }
   }
   watchedByMac.delete(targetId);
+  const { [targetId]: _gone, ...keptLists } = lists();
+  lists.set(keptLists);
   const rest = desktops().filter((d) => d.desktopId !== targetId);
   if (rest.length) {
     const next = isCurrent ? rest[0] : (paired() ?? rest[0]);

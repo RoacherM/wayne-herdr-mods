@@ -539,7 +539,7 @@ Claude Code 自己怎么回应（`probe/wheel-batch.mjs`：复制一个旧会话
 | herdr-core / 桌面中继连接 | `host/terminals.js`、`host/relay-link.js` | `core` / `ws` + 计时器 | `host/relay-link.js` 已修（2026-11-20，`test/relay-link.test.mjs`）：`connect()` 先拆掉旧 `ws`、`onopen`/`onmessage`/`onclose` 校验 `ws !== socket`（根治 2026-11-20 唤醒并发重连导致旧连接晚 6ms 连上后自踢 `code=4000` 永久离线的死锁），并补 15 秒连接超时消除 50–79 秒挂起；`host/terminals.js` 仍待补并发 `connect()` 守卫 |
 | 语音 | `ios/App.tsx`、`app/src/main.js`、`host/voice.js` | iOS：`app/src/voice-hold.js` 状态机；`held`、`peer.recognizing` | 原生 App：`voice.start` 回来前松手会录满 60 秒——已修（2026-11-09），见「语音输入」 |
 | 打字先等着 | `app/src/live-line.js` + 两边的 `held` | `value` / `typed` / `held` / `letGo` | 删到已发出的字里再提交，字会重复；`letGo` 带到下一个问题 |
-| 原生 App 配对 / 多台 Mac | `ios/src/conn.ts` | `status` / `sas` / `paired` / `addingMac` / `bgLinks` | Mac 拒绝后手机停在 SAS 页，不显示错误 |
+| 原生 App 配对 / 多台 Mac | `ios/src/conn.ts` | `status` / `sas` / `paired` / `addingMac` / `bgLinks` / `lists` | Mac 拒绝后手机停在 SAS 页，不显示错误 |
 
 ## probe 怎么跑
 
@@ -701,34 +701,38 @@ npm run ios:dev                        # Mac 上的 iPhone 尺寸窗口（Cataly
 
 ## 原生 App 首页（收件箱）（2026-11-27）
 
-照 [herdr.dev/mobile](https://herdr.dev/mobile/) 的 Inbox 改（用户给的参考，2026-11-27）。文件：`ios/src/screens/HomeShell.tsx`，控件在 `ios/src/ui/controls.tsx`（`SectionHeader`、`ListCard`、`CardDivider`、`SessionRow`、`StateBadge`、`Spinner`、`DockTab`、`fitDetent`）。
+照 [herdr.dev/mobile](https://herdr.dev/mobile/) 的 Inbox 改（用户给的参考，2026-11-27；同日用户在三个方案里选了「像 herdr 的收件箱」，只留新建终端键）。文件：`ios/src/screens/HomeShell.tsx`（首页）、`ios/src/screens/SettingsScreen.tsx`（设置页）、`ios/src/inbox.ts`（把几台 Mac 的终端排成一张收件箱的纯逻辑，`test/inbox.test.mjs` 直接测它），控件在 `ios/src/ui/controls.tsx`（`SectionHeader`、`ListCard`、`CardDivider`、`SessionRow`、`StateBadge`、`Spinner`、`fitDetent`）。上面第 7 条里的底栏 Dock「会话 / 设置」、工作区筛选胶囊和首页搜索都去掉了。
 
-- **顶部**：大标题「会话」（32pt 粗体），下面一行是电脑名和连接（`ByronWayne的MacBook Pro · 局域网直连`，点开「已配对电脑」切换或配对）；右边圆形玻璃键「新建终端」。搜索框常驻在列表顶上（「跳到某个终端…」，搜标题、工作区、消息、程序、地址），不用先点放大镜。工作区不止一个时才显示工作区筛选胶囊。原来的「全部电脑」胶囊去掉了：电脑切换放在状态行。
-- **按要你做什么分组**，顺序固定：需要你（`blocked`、`error`）→ 完成（`done`）→ 工作中（`working`）→ 空闲；组内按状态变化时间新到旧；空组不显示。每组一张圆角卡片（`rounded-[22px] bg-card`），卡内分隔线从文字起点开始。组名后面是数量（只有 1 个时不写）。
-- **一行**：40pt 工作区色块 · 标题（工作区 · 目录）+ 第二行（程序图标 + agent 说的话；没有就写程序名）· 右边状态和时间。需要你的那行有文字徽章（`等你确认` / `在问你` / `要登录`，别的 `blocked` 写「需要你」，`error` 写「出错」），不只靠颜色；完成是蓝点；工作中是转圈（减弱动态效果时不转）。右边不再显示终端地址（`t1j6` 之类对人没用）。
-- **底栏**：居中的玻璃胶囊，两个带字的标签「会话」「设置」；新建终端挪到顶部，底栏右边不再放圆钮。设置页标题同样是 32pt 大标题。
+- **顶部**：右上两个圆形玻璃键：✎ 新建终端、⚙ 设置。下面是大标题「收件箱」（32pt 粗体）。没有搜索、没有筛选、没有底栏。
+- **所有已配对的 Mac 合成一张收件箱**：不用先选电脑。每台 Mac 的终端列表存在 `conn.ts` 的 `lists`（按 `desktopId`；当前那台由 `refresh()` 写，其它台由后台连接 `bgLinks` 轮询 `terminals.list` 写）。连着或正在重连的 Mac 显示它上一份列表（重连时不闪）；离线、出错或 herdr 没在跑的 Mac 不出行，标题下面一行灰字说明（`Mac mini 离线`、`Mac mini 连接出错`、`Mac mini · herdr 未运行`）。
+- **按要你做什么分组**，顺序固定：需要你（`blocked`、`error`）→ 完成（`done`）→ 工作中（`working`）→ 空闲；几台 Mac 的终端混在同一组里，组内按状态变化时间新到旧；空组不显示。每组一张圆角卡片（`rounded-[22px] bg-card`），卡内分隔线从文字起点开始。组名后面是数量（只有 1 个时不写）。
+- **一行**：40pt 工作区色块 · 标题（工作区 · 目录）+ 第二行（程序图标 + agent 说的话；没有就写程序名）· 右边状态和时间。配对了两台及以上 Mac 时，第二行最前面写这行的 Mac 名（`Mac mini · `），只有一台时不写。需要你的那行有文字徽章（`等你确认` / `在问你` / `要登录`，别的 `blocked` 写「需要你」，`error` 写「出错」），不只靠颜色；完成是蓝点；工作中是转圈（减弱动态效果时不转）。不显示终端地址。两台 Mac 上地址相同的终端是两行（行的键是 `desktopId:address`）。
+- **点一行**：这行的 Mac 不是当前那台时先 `switchDesktop` 过去，再进终端页。
+- **新建终端（✎）**：弹窗列出所有在线 Mac 的工作区；两台及以上时每行下面写 Mac 名。在哪台 Mac 上建，就用 `rpcOn(desktopId, "term.new")` 发给那台（当前那台走主连接，其它台走它的后台连接），建好后切到那台并进终端页。
+- **设置页**：⚙ 推进一个单独的页面（左上返回键，32pt 大标题「设置」），内容和以前设置标签页一样：当前电脑与切换、已配对电脑、通知、外观、连接通道、测试通知、配对新电脑、移除当前电脑。换电脑和配对都在这里。
 
-**列表弹窗的高度（修 bug）。** 以前「新建终端」「选择工作区」「已配对电脑」用 `detents={[{ fraction: 0.52 }, "large"]}`：nsh 的弹窗面板一直和最大的档位一样高，停在小档位时只是往下放，面板下半截在屏幕外；列表以为自己放得下，不能滑。14 个工作区时最后 5 个够不到，往上拖也拖不出来（2026-11-27 iOS 27 模拟器复现：停在 agent-forge）。现在这三个用 `fitDetent(行数, 行高)`：一个档位，高度 = 标题区 + 行数 × 行高 + 底部安全区，最多屏幕的 88%。面板就是看得到的那么高，放不下时列表自己滑。新加列表弹窗也用它，不要再给列表弹窗配「半屏 + 全屏」两档。文件弹窗本来就是一档 `large`，能滑到底（同一次验证：`~` 下 135 项滑到最后一项）。
+**列表弹窗的高度（修 bug）。** 以前「新建终端」「选择工作区」「已配对电脑」用 `detents={[{ fraction: 0.52 }, "large"]}`：nsh 的弹窗面板一直和最大的档位一样高，停在小档位时只是往下放，面板下半截在屏幕外；列表以为自己放得下，不能滑。14 个工作区时最后 5 个够不到，往上拖也拖不出来（2026-11-27 iOS 27 模拟器复现：停在 agent-forge）。现在列表弹窗（「新建终端」「已配对电脑」）用 `fitDetent(行数, 行高)`：一个档位，高度 = 标题区 + 行数 × 行高 + 底部安全区，最多屏幕的 88%。面板就是看得到的那么高，放不下时列表自己滑。新加列表弹窗也用它，不要再给列表弹窗配「半屏 + 全屏」两档。文件弹窗本来就是一档 `large`，能滑到底（同一次验证：`~` 下 135 项滑到最后一项）。
 
 动态效果：
 
 | 变化 | 做法 | 减弱动态效果 |
 |---|---|---|
 | 按下一行 | 背景加深到 `secondary`，100 ms，不缩放 | 同样（只是颜色） |
-| 按下圆钮、底栏标签 | 缩到 0.95，150 ms | 系统处理 |
-| 切换底栏标签 | 选中底色淡入淡出（`selected:bg-glass-active`，150 ms）；内容直接换 | 同样 |
+| 按下 ✎ / ⚙ / 返回圆钮 | 缩到 0.95，150 ms | 系统处理 |
 | 工作中 | 转圈（`motion-safe:animate-spin`） | 停住 |
-| 行在组之间移动（状态变了） | 不动画：状态一秒可能变好几次，动起来反而乱 | — |
+| 行在组之间移动（状态变了）、别的 Mac 的行出现或消失 | 不动画：状态一秒可能变好几次，动起来反而乱 | — |
 | 弹窗开关 | nsh `Sheet` 自己的滑入滑出 | nsh 处理 |
-| 首页 ↔ 终端页 | UIKit 原生导航 | 系统处理 |
+| 首页 ↔ 设置页、首页 ↔ 终端页 | UIKit 原生导航（推入、左缘滑返） | 系统处理 |
 
-测法（要先 `npm run relay:dev`、`node dev/fake-desktop.mjs`，再跑 `node dev/many-spaces.mjs <fake-desktop 的数据目录>`：加 12 个工作区，并把一条新配对链接写进 `ios/probe/link.json`；链接配过一次就失效，每次测试前重跑）：
+测法（要先 `npm run relay:dev`、`node dev/fake-desktop.mjs`；两台 Mac 时再开一个 `FAKE_SESSION=relay-ui-2 FAKE_NAME='Mac mini' node dev/fake-desktop.mjs`，`FAKE_NAME` 是 Mac 显示的名字。`node dev/many-spaces.mjs <fake-desktop 的数据目录>` 加 12 个工作区，并把一条新配对链接写进 `ios/probe/link.json`；链接配过一次就失效，每次测试前重写，两台时写成 `{ "link": …, "link2": … }`）：
 ```sh
-cd ios && nsh test probe/home.test.tsx                       # 无界面：分组顺序、徽章、搜索、不显示地址（旧代码上失败）
-cd ios && nsh test probe/sheets-scroll.test.tsx --target ios  # 模拟器：三个列表弹窗滑到最后一行 + 深浅色截图，/tmp/shots/
+node --test test/inbox.test.mjs                               # 纯逻辑：几台 Mac 合成一组、排序、离线/重连/herdr 未运行
+cd ios && nsh test probe/home.test.tsx                       # 无界面：分组顺序、徽章、没有搜索、一台 Mac 不写名字
+cd ios && nsh test probe/inbox.test.tsx --target ios          # 模拟器：两台 Mac 合成一张、点另一台的行进终端、新建终端、深浅色截图，/tmp/shots-inbox/
+cd ios && nsh test probe/sheets-scroll.test.tsx --target ios  # 模拟器：新建终端弹窗滑到最后一行 + 深浅色截图，/tmp/shots/
 cd ios && nsh test probe/files-scroll.test.tsx --target ios   # 模拟器：文件弹窗滑到最后一项
 ```
-模拟器里点配对页的箭头键没反应（键盘挡着），测试里用 `submit("id:pair-link")`。`ios/App.test.tsx` 在这次改动前就已经过不了（还在找旧首页的文字），没有修。
+2026-11-27 结果（iOS 27.2 模拟器 iPhone 18 Pro Max，nsh 0.6.1）：以上全过；两台假 Mac（MacBook Pro、Mac mini）的行混在同一组里，第二行最前面是 Mac 名；点 MacBook Pro 的行切过去并打开它的终端。模拟器里点配对页的箭头键没反应（键盘挡着），测试里用 `submit("id:pair-link")`。`ios/App.test.tsx` 在这次改动前就已经过不了（还在找旧首页的文字），没有修。
 
 ## 内置浏览器：nsh 探针（2026-11-06）
 

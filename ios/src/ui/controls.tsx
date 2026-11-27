@@ -2,9 +2,11 @@ import { colorScheme, host, Image, platform, safeArea, Text, token, View, window
 import type { JSX, SheetDetent, ViewStyle } from "nsh/types";
 import { Button, Sheet, Switch as BaseSwitch } from "nsh/base";
 import { Haptics, isAvailable as mobileAvailable } from "nsh/mobile";
-import type { Space, Terminal } from "../conn";
+import type { Terminal } from "../conn";
+import { base, formatRelTime, KIND_TEXT, spaceName } from "../inbox";
 import { PROG_ICONS } from "../prog-icons";
-import chevronDownIcon from "../../assets/chevron-down.svg";
+
+export { base, formatRelTime, KIND_TEXT, spaceName };
 import chevronIcon from "../../assets/chevron.svg";
 import spinnerIcon from "../../assets/spinner.svg";
 import xIcon from "../../assets/x.svg";
@@ -48,12 +50,6 @@ export const STATE_TEXT: Record<string, string> = {
   error: "出错",
 };
 
-export const KIND_TEXT: Record<string, string> = {
-  permission: "等你确认",
-  question: "在问你",
-  auth: "要登录",
-};
-
 export const STATUS_TEXT: Record<string, string> = {
   connecting: "连接中…",
   offline: "电脑离线",
@@ -81,8 +77,6 @@ const BADGE_CLASSES: [string, string][] = [
   ["bg-badge-5", "text-badge-5-fg"],
 ];
 
-export const base = (p?: string | null) => (p ? p.replace(/\/+$/, "").split("/").pop() || p : "");
-
 export const tapHaptic = () => {
   if (mobileAvailable) {
     try { Haptics.impact("light"); return; } catch {}
@@ -95,29 +89,6 @@ export function fmtBytes(n?: number) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10 * 1024 ? 1 : 0)} KB`;
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export function formatRelTime(ms?: number | null): string {
-  if (!ms || ms <= 0) return "";
-  const diff = Math.max(0, Date.now() - ms);
-  const sec = Math.floor(diff / 1000);
-  if (sec < 60) return "刚刚";
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h`;
-  return `${Math.floor(hr / 24)}d`;
-}
-
-export function spaceName(space: Space, byAddr: Map<string, Terminal>) {
-  if (space.name) return space.name;
-  for (const tab of space.tabs) {
-    for (const a of tab.terminals) {
-      const w = byAddr.get(a)?.where;
-      if (w) return w.replace(/ \/ \d+$/, "");
-    }
-  }
-  return base(space.folder) || "工作区";
 }
 
 export function monogramOf(label: string): string {
@@ -228,29 +199,6 @@ export function GlassCapsule(props: {
     >
       {props.children}
     </View>
-  );
-}
-
-export function FilterPill(props: {
-  label: string;
-  active?: boolean;
-  onPress: () => void;
-  testID?: string;
-}) {
-  return (
-    <Button
-      onPress={props.onPress}
-      testID={props.testID}
-      class={`h-[34px] flex-row items-center gap-1.5 rounded-full border bg-pill px-3.5 transition-transform duration-150 active:scale-95 ${
-        props.active ? "border-border" : "border-pill-border"
-      }`}
-      style={CARD_CURVE}
-    >
-      <Text class={`text-[14px] font-medium ${props.active ? "text-foreground" : "text-muted-foreground"}`} style={{ numberOfLines: 1 }}>
-        {props.label}
-      </Text>
-      <Icon src={chevronDownIcon} size={12} class="tint-muted-foreground" />
-    </Button>
   );
 }
 
@@ -379,6 +327,8 @@ export function SessionRow(props: {
   note?: string;
   noteTone?: "muted" | "warn" | "bad";
   where: string;
+  /** The row's Mac, first on the second line: only when more than one Mac is paired. */
+  mac?: string;
   term: Terminal;
   badge?: { label: string; tone: "warn" | "bad" } | null;
   mark?: "unread" | "working" | null;
@@ -391,7 +341,7 @@ export function SessionRow(props: {
     <Button
       onPress={props.onPress}
       testID={props.testID}
-      accessibilityLabel={[props.title, props.badge?.label, props.note].filter(Boolean).join("，")}
+      accessibilityLabel={[props.title, props.badge?.label, props.note, props.mac].filter(Boolean).join("，")}
       class="min-h-[68px] flex-row items-center gap-3.5 px-4 py-3 transition-colors duration-100 active:bg-secondary"
     >
       <MonogramBadge label={props.avatar} size="md" />
@@ -400,6 +350,9 @@ export function SessionRow(props: {
           {props.title}
         </Text>
         <View class="flex-row items-center gap-1.5">
+          {props.mac ? (
+            <Text class="shrink-0 text-[14px] text-muted-foreground" style={{ numberOfLines: 1 }}>{props.mac} ·</Text>
+          ) : null}
           <ProgIcon t={props.term} size={13} tone="muted" />
           <Text class={`flex-1 text-[14px] ${noteCls}`} style={{ numberOfLines: 1 }}>
             {props.note || props.where}
@@ -429,33 +382,6 @@ export function Spinner() {
     >
       <Image src={spinnerIcon} class="tint-accent" style={{ width: 14, height: 14 }} />
     </View>
-  );
-}
-
-/** One tab of the floating dock: icon over label, the chosen one on a lifted pill. */
-export function DockTab(props: {
-  icon: any;
-  activeIcon?: any;
-  label: string;
-  active: boolean;
-  onPress: () => void;
-  testID?: string;
-}) {
-  return (
-    <Button
-      onPress={props.onPress}
-      testID={props.testID}
-      accessibilityLabel={props.label}
-      selected={props.active}
-      class="h-[52px] flex-1 items-center justify-center gap-0.5 rounded-full transition-all duration-150 active:scale-95 selected:bg-glass-active"
-    >
-      <Icon
-        src={props.active && props.activeIcon ? props.activeIcon : props.icon}
-        size={21}
-        class={props.active ? "tint-accent" : "tint-foreground"}
-      />
-      <Text class={`text-[11px] font-medium ${props.active ? "text-accent" : "text-foreground"}`}>{props.label}</Text>
-    </Button>
   );
 }
 

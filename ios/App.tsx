@@ -2,13 +2,15 @@ import "./src/shim";
 import { computed, effect, host, mount, setColorScheme, signal, Storage } from "nsh";
 import { createNavStack, NavStack } from "nsh/base";
 import { addingMac, boot, clientLog, paired } from "./src/conn";
-import { HomeShell, type AppearancePref } from "./src/screens/HomeShell";
+import { HomeShell } from "./src/screens/HomeShell";
 import { PairScreen } from "./src/screens/PairScreen";
 import { PreviewScreen } from "./src/screens/PreviewScreen";
+import { type AppearancePref, SettingsScreen } from "./src/screens/SettingsScreen";
 import { TermScreen } from "./src/screens/TermScreen";
 
 type Route =
   | { name: "home" }
+  | { name: "settings" }
   | { name: "term"; address: string }
   | { name: "preview"; rootId: string; path: string; title: string };
 
@@ -46,6 +48,12 @@ function openTerm(address: string, reason = "tap") {
   nav.setRoutes([{ name: "home" }, { name: "term", address }]);
 }
 
+function openSettings() {
+  const routes = nav.routes();
+  if (routes[routes.length - 1]?.name === "settings") return;
+  nav.setRoutes([{ name: "home" }, { name: "settings" }]);
+}
+
 function openPreview(rootId: string, path: string, title: string) {
   const routes = nav.routes();
   const top = routes[routes.length - 1];
@@ -75,10 +83,12 @@ function App() {
       <NavStack state={nav} style={{ flex: 1 }}>
         {(route) =>
           route.name === "home" ? (
-            <HomeShell
+            <HomeShell onOpenTerm={openTerm} onOpenSettings={openSettings} />
+          ) : route.name === "settings" ? (
+            <SettingsScreen
               appearance={appearance}
               onChangeAppearance={updateAppearance}
-              onOpenTerm={openTerm}
+              onBack={() => nav.pop()}
             />
           ) : route.name === "preview" ? (
             <PreviewScreen

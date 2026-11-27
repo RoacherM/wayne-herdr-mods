@@ -1,6 +1,6 @@
 // The home inbox, headless, against dev/fake-desktop.mjs (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」): terminals are
-// grouped by what they need from you, in that order; a blocked one says what it waits for; search
-// narrows across groups; the list sheets are only as tall as their rows.
+// grouped by what they need from you, in that order; a blocked one says what it waits for; there is
+// no search, and one paired Mac is not named on its rows.
 //   npm run relay:dev; node dev/fake-desktop.mjs; node dev/many-spaces.mjs <its data dir>
 //   cd ios && nsh test probe/home.test.tsx
 import { expect, open, test } from "nsh/test";
@@ -27,14 +27,7 @@ test("inbox groups by what each terminal needs", async () => {
   // The address is not shown as a time.
   expect(t.some((s) => /^t(?=[0-9a-z]*[0-9])[0-9a-z]{2,4}$/.test(s))).toBe(false);
 
-  await app.press("id:home-search");
-  await app.type("id:home-search-input", "approve");
-  await app.wait(300);
-  expect(app.texts()).toContain("Approve plan");
-  expect(app.texts()).not.toContain("测试全部通过");
-  expect(app.texts()).not.toContain("空闲");
-  await app.clear("id:home-search-input");
-  await app.type("id:home-search-input", "zzzz-nothing");
-  await app.wait(300);
-  expect(app.texts()).toContain("没有匹配的终端");
+  // No search box, and with one Mac no row names it.
+  expect(app.shows("id:home-search")).toBe(false);
+  expect(t.some((s) => s.endsWith(" ·"))).toBe(false);
 }, 60000);
