@@ -37,7 +37,11 @@ const needsYou = (t: Terminal) => t.state === "blocked" || t.state === "error";
 
 export type InboxRow = {
   term: Terminal;
+  /** The program, then the folder when it is not the workspace's own (`zsh · sub`): for screen readers and tests. */
   title: string;
+  /** The program alone, and that folder alone: the row shows them in two weights. */
+  name: string;
+  folder: string;
   note: string;
   where: string;
   badge: { label: string; tone: "warn" | "bad" } | null;
@@ -61,9 +65,12 @@ const noteOf = (t: Terminal) => (t.msg && (t.state ?? "idle") !== "idle" ? t.msg
 function rowOf(t: Terminal, spaceTitle: string, now: number): InboxRow {
   const cwdBase = base(t.cwd);
   const where = t.app || t.program || "shell";
+  const folder = cwdBase && cwdBase !== spaceTitle ? cwdBase : "";
   return {
     term: t,
-    title: cwdBase && cwdBase !== spaceTitle ? `${where} · ${cwdBase}` : where,
+    title: folder ? `${where} · ${folder}` : where,
+    name: where,
+    folder,
     note: noteOf(t),
     where,
     badge: badgeOf(t),

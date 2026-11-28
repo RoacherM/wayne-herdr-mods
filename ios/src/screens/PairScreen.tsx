@@ -1,7 +1,7 @@
 import { Clipboard, computed, host, Image, Scroll, signal, Text, View } from "nsh";
 import { Button, Input } from "nsh/base";
 import { addingMac, cancelPair, pairWith, problem, sas, status } from "../conn";
-import { CARD_CURVE, GlassCapsule, Icon, STATUS_TEXT, tapHaptic } from "../ui/controls";
+import { CARD_CURVE, GlassCapsule, Icon, STATUS_TEXT } from "../ui/controls";
 import arrowRightIcon from "../../assets/arrow-right.svg";
 import herdrIcon from "../../assets/herdr-icon.png";
 import pasteIcon from "../../assets/paste.svg";
@@ -14,7 +14,6 @@ export function PairScreen() {
   async function go(linkStr?: string) {
     const raw = (linkStr ?? text()).trim();
     if (!raw) return;
-    tapHaptic();
     problem.set("");
     try {
       await pairWith(raw, "Herdr iPhone");
@@ -25,7 +24,6 @@ export function PairScreen() {
   }
 
   async function scan() {
-    tapHaptic();
     problem.set("");
     try {
       const scanned = await host.call<string | null>("qr.scan", null, { timeout: 0 });
@@ -39,7 +37,6 @@ export function PairScreen() {
   }
 
   async function paste() {
-    tapHaptic();
     const c = await Clipboard.readText();
     if (c) text.set(c);
   }
@@ -87,9 +84,9 @@ export function PairScreen() {
               ) : null}
 
               <View class="flex-row items-center gap-3 px-2">
-                <View class="h-px flex-1 bg-separator" />
-                <Text class="text-[13px] text-idle">or</Text>
-                <View class="h-px flex-1 bg-separator" />
+                <View class="h-px flex-1 bg-border" />
+                <Text class="text-[13px] text-muted-foreground">or</Text>
+                <View class="h-px flex-1 bg-border" />
               </View>
 
               <GlassCapsule class="h-[50px] gap-1.5 pr-1.5 pl-4">
@@ -130,7 +127,7 @@ export function PairScreen() {
 
               {addingMac() ? (
                 <Button
-                  onPress={() => { tapHaptic(); cancelPair(); }}
+                  onPress={cancelPair}
                   class="h-11 items-center justify-center rounded-full active:opacity-60"
                   testID="cancel-pair"
                 >
@@ -157,7 +154,7 @@ export function PairScreen() {
             </View>
             <Text class="text-[15px] text-muted-foreground">Confirm the code on your Mac</Text>
             <Button
-              onPress={() => { tapHaptic(); cancelPair(); }}
+              onPress={cancelPair}
               class="mt-2 h-12 w-full items-center justify-center rounded-full bg-card active:bg-secondary"
               testID="cancel-pair"
             >

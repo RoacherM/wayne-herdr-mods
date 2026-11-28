@@ -34,5 +34,5 @@ test('the reconnect line, Transcribing… and working rows use it', () => {
   assert.match(term, /st\(\)\.spin \? <Spinner\b/);
   assert.match(term, /<Spinner\b[^>]*\/>\s*<Text[^>]*>Transcribing…/);
   const home = readFileSync(new URL('src/ui/home.tsx', root), 'utf8');
-  assert.match(home, /mark === "working"\}>\s*<Spinner\b/);
+  assert.match(home, /mark === "working" \? \(\s*<Spinner\b/);
 });

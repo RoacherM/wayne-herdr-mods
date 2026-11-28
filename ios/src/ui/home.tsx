@@ -1,42 +1,94 @@
-// The home screen's controls (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」), built on shadcn-nsh's parts
-// (components/ui, lib/ui): a session is an Item on a `listRow` under its workspace (list.tsx's ListGroup), a
-// Mac is a pressable card. The floating chrome (dock, ✎, sheet close) stays Liquid
-// Glass from controls.tsx.
+// The home screen's parts (DESIGN.md「原生 App 的样子（2026-11-27）」): a workspace is an inset group as a
+// Notes folder, a session a two-line row in it (the name; the time, then what the agent says), the Macs a glass
+// segmented control. Colour is only in the trailing mark: amber needs you, blue done, the system spinner
+// working, nothing when idle.
 import { Text, View } from "nsh";
-import { Button } from "nsh/base";
+import type { JSX } from "nsh/types";
+import { Button, Toggle, ToggleGroup } from "nsh/base";
 import type { IconNode } from "lucide";
-import { ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
-import { Pressable } from "@/components/ui/pressable";
 import { Spinner } from "@/components/ui/spinner";
 import { Icon } from "@/lib/ui/icons";
-import { listRow, RowDivider, sectionSurface } from "@/lib/ui/surface";
-import { colors, font, tints } from "@/lib/ui/theme";
+import { colors, font } from "@/lib/ui/theme";
 import type { Terminal } from "../conn";
-import { ProgIcon } from "./controls";
+import { glassFallbackClass, glassStyle, ProgIcon } from "./controls";
 
-/** A small round mark in one color: the state a word would say, where a row has no room for the word. */
-function Dot(props: { color: string; label?: string }) {
+/** The system tab bar's room under a tab's content (its 49 pt and the space it floats in), over the safe area. */
+export const TAB_BAR_ROOM = 72;
+/** The page's side margin, where the groups start; group titles and rows start further in. */
+export const EDGE = 16;
+/** A group's corner and its inner padding; a pressed row inside it rounds by the difference (concentric). */
+const GROUP_RADIUS = 24;
+const GROUP_PAD = 6;
+
+/** A small round mark in one colour: the state a word would say, where a row has no room for the word. */
+function Dot(props: { color: string; size?: number; label?: string }) {
+  const n = props.size ?? 8;
   return (
     <View
       accessibilityLabel={props.label}
-      style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: props.color }}
+      style={{ width: n, height: n, borderRadius: n / 2, backgroundColor: props.color }}
     />
   );
 }
 
-/** What the second line says in, by what it says: the waiting question in the warning tone, an error in red. */
-const NOTE_INK = {
-  muted: () => colors.mutedForeground,
-  warn: () => colors.warn,
-  bad: () => colors.destructive,
-} as const;
+/** A workspace: its name (and what acts on it, at the trailing edge) over its sessions in one inset group. */
+export function WorkspaceGroup(props: { title: string; action?: JSX.Element; children?: JSX.Element }) {
+  return (
+    <View style={{ paddingTop: 20 }}>
+      <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", paddingStart: EDGE + 20, paddingEnd: EDGE - 4, paddingBottom: 2 }}>
+        <Text
+          role="header"
+          style={{
+            flex: 1,
+            fontSize: font.size("body"),
+            fontWeight: font.weight("title"),
+            color: colors.mutedForeground,
+            numberOfLines: 1,
+          }}
+        >
+          {props.title}
+        </Text>
+        {props.action}
+      </View>
+      <View
+        style={{
+          marginHorizontal: EDGE,
+          padding: GROUP_PAD,
+          borderRadius: GROUP_RADIUS,
+          borderCurve: "continuous",
+          backgroundColor: colors.card,
+        }}
+      >
+        {props.children}
+      </View>
+    </View>
+  );
+}
 
-/** A terminal under its workspace: its program's icon · the program (and folder) over what the agent says · a state mark and the time. */
+/** The trailing mark: what a session waits for or is doing, in colour only here. */
+function StateMark(props: { badge?: { label: string; tone: "warn" | "bad" } | null; mark?: "unread" | "working" | null }) {
+  return (
+    <View style={{ width: 16, alignItems: "center", justifyContent: "center" }}>
+      {props.badge ? (
+        <Dot color={props.badge.tone === "bad" ? colors.destructive : colors.warn} label={props.badge.label} />
+      ) : props.mark === "unread" ? (
+        <Dot color={colors.brand} label="Done" />
+      ) : props.mark === "working" ? (
+        <Spinner size="sm" tint={colors.mutedForeground} accessibilityLabel="Working" />
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * A session: its program's icon, the program (and folder) in bold, then the time and what the agent says.
+ * A question it waits on is in the text colour, not a warning colour: the mark already says it waits.
+ */
 export function SessionRow(props: {
   first: boolean;
   title: string;
+  folder?: string;
   note?: string;
-  noteTone?: keyof typeof NOTE_INK;
   term: Terminal;
   badge?: { label: string; tone: "warn" | "bad" } | null;
   mark?: "unread" | "working" | null;
@@ -44,138 +96,122 @@ export function SessionRow(props: {
   onPress: () => void;
   testID?: string;
 }) {
-  const row = listRow({ first: props.first, style: { gap: 12 } });
   return (
     <Button
       onPress={props.onPress}
       testID={props.testID}
-      accessibilityLabel={[props.title, props.badge?.label, props.note].filter(Boolean).join(", ")}
-      style={row.style}
-      hoverStyle={row.hoverStyle}
-      activeStyle={row.activeStyle}
-      focusVisibleStyle={row.focusVisibleStyle}
+      accessibilityLabel={[props.folder ? `${props.title} · ${props.folder}` : props.title, props.badge?.label, props.note].filter(Boolean).join(", ")}
+      style={{
+        minHeight: 58,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+        borderRadius: GROUP_RADIUS - GROUP_PAD - 4,
+        borderCurve: "continuous",
+      }}
+      activeStyle={{ backgroundColor: colors.muted }}
     >
-      <RowDivider show={!props.first} />
-      <ItemMedia variant="icon">
-        <ProgIcon t={props.term} size={18} tone="muted" />
-      </ItemMedia>
-      <ItemContent>
-        <ItemTitle style={{ numberOfLines: 1 }}>{props.title}</ItemTitle>
-        <If when={props.note}>
-          <ItemDescription style={{ numberOfLines: 1, color: NOTE_INK[props.noteTone ?? "muted"]() }}>
-            {props.note}
-          </ItemDescription>
+      <If when={!props.first}>
+        <View
+          style={{
+            pointerEvents: "none",
+            position: "absolute",
+            top: 0,
+            left: 46,
+            right: 12,
+            height: 0.5,
+            backgroundColor: colors.line,
+          }}
+        />
+      </If>
+      <View style={{ width: 22, height: 22, alignItems: "center", justifyContent: "center" }}>
+        <ProgIcon t={props.term} size={22} tone="muted" />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+        <Text style={{ fontSize: font.size("label"), fontWeight: font.weight("title"), color: colors.foreground, numberOfLines: 1 }}>
+          {props.title}
+          <If when={props.folder}>
+            <Text style={{ fontWeight: font.weight("body"), color: colors.mutedForeground }}>{` · ${props.folder}`}</Text>
+          </If>
+        </Text>
+        <If when={props.time || props.note}>
+          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+            <If when={props.time}>
+              <Text style={{ flexShrink: 0, fontSize: font.size("body"), color: colors.foreground, opacity: 0.72, fontVariant: ["tabular-nums"] }}>
+                {props.time}
+              </Text>
+            </If>
+            <If when={props.note}>
+              <Text
+                style={{
+                  flexShrink: 1,
+                  fontSize: font.size("body"),
+                  color: props.badge ? colors.foreground : colors.mutedForeground,
+                  numberOfLines: 1,
+                }}
+              >
+                {props.note}
+              </Text>
+            </If>
+          </View>
         </If>
-      </ItemContent>
-      <ItemActions>
-        <If when={props.badge}>
-          {(b) => <Dot color={b().tone === "bad" ? colors.destructive : colors.warn} />}
-        </If>
-        <If when={props.mark === "unread"}>
-          <Dot color={colors.brand} label="Done" />
-        </If>
-        <If when={props.mark === "working"}>
-          <Spinner size="sm" tint={colors.brand} accessibilityLabel="Working" />
-        </If>
-        <If when={props.time}>
-          <Text
-            style={{
-              minWidth: 30,
-              textAlign: "right",
-              fontSize: font.size("detail"),
-              color: colors.mutedForeground,
-              fontVariant: ["tabular-nums"],
-            }}
-          >
-            {props.time}
-          </Text>
-        </If>
-      </ItemActions>
+      </View>
+      <StateMark badge={props.badge} mark={props.mark} />
     </Button>
   );
 }
 
-/** One paired Mac: its picture and whether it is up, its short name and how many sessions need you. */
-export function MacCard(props: {
+/** One Mac of the switcher: its picture, short name, whether it is up, and how many sessions need you. */
+export type MacChoice = {
+  id: string;
   name: string;
   icon: IconNode;
   up: boolean;
   needs: number;
   active: boolean;
-  onPress: () => void;
-  accessibilityLabel: string;
-  testID?: string;
-}) {
-  return (
-    <Pressable
-      onPress={props.onPress}
-      selected={props.active}
-      accessibilityLabel={props.accessibilityLabel}
-      testID={props.testID}
-      style={{
-        ...sectionSurface(),
-        minWidth: 164,
-        height: 76,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        justifyContent: "space-between",
-        borderWidth: 1.5,
-        borderColor: props.active ? colors.primary : "transparent",
-        backgroundColor: props.active ? tints.brand : colors.card,
-        transitionProperty: "colors",
-        transitionDuration: 150,
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <Icon icon={props.icon} size={20} tint={props.active ? colors.brand : colors.foreground} />
-        <Dot color={props.up ? colors.up : colors.faint} />
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <Text
-          style={{
-            flexShrink: 1,
-            fontSize: font.size("label"),
-            fontWeight: font.weight("title"),
-            color: colors.foreground,
-            numberOfLines: 1,
-          }}
-        >
-          {props.name}
-        </Text>
-        <If when={props.needs > 0}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <Dot color={colors.warn} />
-            <Text style={{ fontSize: font.size("detail"), color: colors.warn, fontVariant: ["tabular-nums"] }}>
-              {String(props.needs)}
-            </Text>
-          </View>
-        </If>
-      </View>
-    </Pressable>
-  );
-}
-
-/** One tab of the floating dock: icon over label, the chosen one in the accent on a lifted pill. */
-export function DockTab(props: {
-  icon: IconNode;
   label: string;
-  active: boolean;
-  onPress: () => void;
-  testID?: string;
-}) {
-  const ink = () => (props.active ? colors.brand : colors.foreground);
+};
+
+/**
+ * The Macs as a glass segmented control (Peek's "Changes | Files"): one Mac at a time, the chosen one on a
+ * lifted segment. Wraps `ToggleGroup`, so screen readers and the keyboard see one toolbar of toggles.
+ */
+export function MacSwitch(props: { macs: MacChoice[]; onPick: (id: string) => void }) {
   return (
-    <Button
-      onPress={props.onPress}
-      testID={props.testID}
-      accessibilityLabel={props.label}
-      selected={props.active}
-      class="h-[52px] flex-1 items-center justify-center gap-0.5 rounded-full transition-all duration-150 active:scale-95 selected:bg-glass-active"
+    <ToggleGroup
+      class={`mx-4 h-10 flex-row rounded-full p-[3px] ${glassFallbackClass()}`}
+      style={glassStyle("default")}
     >
-      <Icon icon={props.icon} size={21} tint={ink()} />
-      <Text style={{ fontSize: font.size("caption"), fontWeight: font.weight("label"), color: ink() }}>
-        {props.label}
-      </Text>
-    </Button>
+      {props.macs.map((m) => (
+        <Toggle
+          pressed={m.active}
+          onChange={() => { if (!m.active) props.onPick(m.id); }}
+          accessibilityLabel={m.label}
+          testID={`mac-card-${m.id}`}
+          class="h-full flex-1 flex-row items-center justify-center gap-1.5 rounded-full px-2 transition-colors duration-150 aria-pressed:bg-glass-active"
+        >
+          <Icon icon={m.icon} size={16} tint={m.active ? colors.foreground : colors.mutedForeground} />
+          <Text
+            style={{
+              flexShrink: 1,
+              fontSize: font.size("body"),
+              fontWeight: m.active ? font.weight("title") : font.weight("body"),
+              color: m.active ? colors.foreground : colors.mutedForeground,
+              numberOfLines: 1,
+            }}
+          >
+            {m.name}
+          </Text>
+          <Dot color={m.up ? colors.up : colors.faint} size={6} />
+          <If when={m.needs > 0}>
+            <Text style={{ fontSize: font.size("body"), fontWeight: font.weight("title"), color: colors.warn, fontVariant: ["tabular-nums"] }}>
+              {String(m.needs)}
+            </Text>
+          </If>
+        </Toggle>
+      ))}
+    </ToggleGroup>
   );
 }

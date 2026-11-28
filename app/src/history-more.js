@@ -48,8 +48,13 @@ export function step(st, ev) {
   }
 }
 
-/** The line at the top of the history, for a reader at the top: '' when there is nothing to say. */
-export function topLabel(st) {
+/**
+ * The line at the top of the history, for a reader at the top: '' when there is nothing to say.
+ * `above`: rows above the screen. With none there is no history to be at the top of: a fresh shell's
+ * prompt is not "Start of history".
+ */
+export function topLabel(st, above = Infinity) {
+  if (above <= 0) return '';
   if (st.earliest) return 'Start of history';
   if (st.pending) return 'Loading earlier…';
   return '';

@@ -98,7 +98,6 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
 
   async function openInSystem(previewId: string, name: string, kind: string, total: number) {
     if (!previewId || opening()) return;
-    tapHaptic();
     opening.set(true);
     progress.set(0);
     err.set("");
@@ -124,7 +123,7 @@ export function PreviewScreen(props: { rootId: string; path: string; title: stri
     <NavPage title={props.title} headerVisible={false}>
       <View class="flex-1 bg-background pt-[env(safe-area-inset-top)]">
         <View class="flex-row items-center gap-3 px-3.5 py-2.5">
-          <GlassCircle onPress={() => { tapHaptic(); props.onBack(); }} size={42} accessibilityLabel="Back" testID="preview-back">
+          <GlassCircle onPress={props.onBack} size={42} accessibilityLabel="Back" testID="preview-back">
             <View style={{ rotate: "180deg" }}>
               <Icon src={chevronIcon} size={20} class="tint-foreground" />
             </View>

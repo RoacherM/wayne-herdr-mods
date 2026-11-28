@@ -442,7 +442,6 @@ export function TermScreen(props: {
   }
 
   function send() {
-    tapHaptic();
     line.submit();
     notice.set("");
     sync();
@@ -541,7 +540,6 @@ export function TermScreen(props: {
   }
 
   function cancelVoice() {
-    tapHaptic();
     voiceGen++;
     clearVoiceTimers();
     voiceState.set("");
@@ -588,21 +586,23 @@ export function TermScreen(props: {
     const { terminals, layout } = list();
     const byAddr = new Map(terminals.map((x) => [x.address, x]));
     const sp = layout.find((s) => s.tabs.some((tab) => tab.terminals.includes(address)));
-    return sp ? spaceName(sp, byAddr) : base(term()?.cwd) || address;
+    return sp ? spaceName(sp, byAddr) : base(term()?.cwd);
   });
 
+  /** What runs in it, as the session list names it; its internal address (`t37`) is never shown. */
   const title = computed(() => {
     const t = term();
-    const cwdName = base(t?.cwd);
-    return cwdName || spaceLabel() || t?.app || t?.program || address;
+    return t?.app || t?.program || base(t?.cwd) || spaceLabel() || "Terminal";
   });
 
   const macName = computed(() => paired()?.desktopName ?? info()?.desktopName ?? "Mac");
 
+  /** Where it is: its workspace (and its folder when that is another), and the Mac. */
   const subtitle = computed(() => {
     const sp = spaceLabel();
-    const left = sp && sp !== title() ? sp : address;
-    return `${left} · ${macName()}`;
+    const cwd = base(term()?.cwd);
+    const where = cwd && sp && cwd !== sp ? `${sp} / ${cwd}` : sp || cwd;
+    return [where, macName()].filter(Boolean).join(" · ");
   });
 
   const floatingStatus = computed(() => {
@@ -618,11 +618,10 @@ export function TermScreen(props: {
   return (
     <NavPage title={title()} headerVisible={false} statusBar={{ foreground: "light" }}>
       <View class="flex-1 bg-term-bg pt-[env(safe-area-inset-top)] pb-[env(keyboard-inset-height)]">
-        {/* Borderless Floating Liquid Glass Header */}
         <View class="flex-row items-center gap-3 px-3.5 pt-1 pb-2">
           <GlassCircle
-            onPress={() => { tapHaptic(); props.onBack(); }}
-            size={42}
+            onPress={props.onBack}
+            size={44}
             tone="term"
             accessibilityLabel="Back"
             testID="term-back"
@@ -632,8 +631,8 @@ export function TermScreen(props: {
             </View>
           </GlassCircle>
 
-          <View class="flex-1 gap-0.5">
-            <Text class="text-[17px] font-semibold tracking-[-0.01em] text-term-fg" style={{ numberOfLines: 1 }}>
+          <View class="flex-1 items-center gap-0.5">
+            <Text class="text-[17px] font-semibold text-term-fg" style={{ numberOfLines: 1 }}>
               {title()}
             </Text>
             <Text class="text-[13px] text-term-muted" style={{ numberOfLines: 1 }}>
@@ -642,8 +641,8 @@ export function TermScreen(props: {
           </View>
 
           <GlassCircle
-            onPress={() => { tapHaptic(); filesOpen.set(true); }}
-            size={42}
+            onPress={() => filesOpen.set(true)}
+            size={44}
             tone="term"
             accessibilityLabel="Files"
             testID="term-files"
@@ -652,7 +651,6 @@ export function TermScreen(props: {
           </GlassCircle>
         </View>
 
-        {/* Live Pure OLED Black Terminal Stage */}
         <View class="relative flex-1 bg-term-bg">
           <Each of={[webEpoch()]}>
             {(k) => {
@@ -690,7 +688,7 @@ export function TermScreen(props: {
           </If>
         </View>
 
-        {/* Single Unified Floating Liquid Glass Bar (Shortcuts + Attach + Voice + Keyboard) */}
+        {/* The bar under the terminal: one glass capsule of keys, the voice and keyboard circles beside it. */}
         <View
           class="relative items-center gap-2 bg-term-bg px-3 pt-1.5"
           style={{ paddingBottom: keyboardFrame().height > 0 ? 8 : safeArea().bottom + 8 }}
@@ -706,7 +704,7 @@ export function TermScreen(props: {
             )}
           </If>
 
-          {/* Voice Recording Morph (same single bar slot) */}
+          {/* Recording takes the bar's place. */}
           <If when={voiceState() === "rec" || voiceState() === "starting"}>
             <GlassCapsule tone="term" class="w-full gap-2 px-1.5" style={{ height: 48 }}>
               <Button
@@ -753,141 +751,128 @@ export function TermScreen(props: {
             </GlassCapsule>
           </If>
 
-          {/* Single-Row Unified Bar: [ + | Scrollable Shortcuts | 🎙 | ⌨ / ⌄ ] */}
           <If when={!voiceState()}>
-            <GlassCapsule
-              tone="term"
-              class="w-full gap-1 px-1.5"
-              style={{ height: kbdOpen() ? 42 : 48 }}
-            >
-              <Popover
-                open={attachOpen()}
-                onOpenChange={(e) => { if (e.open) tapHaptic(); attachOpen.set(e.open); }}
-                placement="top"
-                align="start"
-                offset={12}
-                popupClass={`w-[216px] overflow-hidden rounded-[24px] py-1.5 transition-all duration-150 ${glassFallbackClass("term")}`}
-                popupStyle={glassStyle("term")}
-                popupStartingClass="opacity-0 scale-95"
-                popupEndingClass="opacity-0 scale-95"
-                trigger={
-                  <View
-                    accessibilityLabel="Add"
-                    testID="pick"
-                    class="h-[34px] w-[34px] items-center justify-center rounded-full active:bg-term-key-press"
-                  >
-                    <Icon src={plusIcon} size={19} class="tint-term-fg" />
+            <View class="w-full flex-row items-center gap-2" style={{ height: kbdOpen() ? 44 : 50 }}>
+              {/* One group of keys in one capsule; their press is a fill, they have no background of their own. */}
+              <GlassCapsule tone="term" class="h-full flex-1 gap-0.5 overflow-hidden px-1">
+                <Popover
+                  open={attachOpen()}
+                  onOpenChange={(e) => attachOpen.set(e.open)}
+                  placement="top"
+                  align="start"
+                  offset={12}
+                  popupClass={`w-[216px] overflow-hidden rounded-[24px] py-1.5 transition-all duration-150 ${glassFallbackClass("term")}`}
+                  popupStyle={glassStyle("term")}
+                  popupStartingClass="opacity-0 scale-95"
+                  popupEndingClass="opacity-0 scale-95"
+                  trigger={
+                    <View
+                      accessibilityLabel="Add"
+                      testID="pick"
+                      class="h-[40px] w-[40px] items-center justify-center rounded-full active:bg-term-key-press"
+                    >
+                      <Icon src={plusIcon} size={19} class="tint-term-fg" />
+                    </View>
+                  }
+                >
+                  <View>
+                    <Button
+                      onPress={() => { attachOpen.set(false); pickFiles(); }}
+                      class="min-h-[48px] flex-row items-center gap-3.5 px-5 active:bg-term-key"
+                      testID="attach-files"
+                      accessibilityLabel="Choose file"
+                    >
+                      <Icon src={folderOutlineIcon} size={19} class="tint-term-fg" />
+                      <Text class="text-[16px] font-medium text-term-fg">Choose file</Text>
+                    </Button>
+                    <Button
+                      onPress={() => { attachOpen.set(false); pick(); }}
+                      class="min-h-[48px] flex-row items-center gap-3.5 px-5 active:bg-term-key"
+                      testID="attach-photo"
+                      accessibilityLabel="Photo library"
+                    >
+                      <Icon src={photoIcon} size={19} class="tint-term-fg" />
+                      <Text class="text-[16px] font-medium text-term-fg">Photo library</Text>
+                    </Button>
+                    <Button
+                      onPress={() => { attachOpen.set(false); pasteFromClipboard(); }}
+                      class="min-h-[48px] flex-row items-center gap-3.5 px-5 active:bg-term-key"
+                      testID="attach-paste"
+                      accessibilityLabel="Paste clipboard"
+                    >
+                      <Icon src={pasteIcon} size={19} class="tint-term-fg" />
+                      <Text class="text-[16px] font-medium text-term-fg">Paste clipboard</Text>
+                    </Button>
                   </View>
-                }
-              >
-                <View>
-                  <Button
-                    onPress={() => { attachOpen.set(false); tapHaptic(); pickFiles(); }}
-                    class="min-h-[48px] flex-row items-center gap-3.5 px-5 active:bg-term-key"
-                    testID="attach-files"
-                    accessibilityLabel="Choose file"
-                  >
-                    <Icon src={folderOutlineIcon} size={19} class="tint-term-fg" />
-                    <Text class="text-[16px] font-medium text-term-fg">Choose file</Text>
-                  </Button>
-                  <Button
-                    onPress={() => { attachOpen.set(false); tapHaptic(); pick(); }}
-                    class="min-h-[48px] flex-row items-center gap-3.5 px-5 active:bg-term-key"
-                    testID="attach-photo"
-                    accessibilityLabel="Photo library"
-                  >
-                    <Icon src={photoIcon} size={19} class="tint-term-fg" />
-                    <Text class="text-[16px] font-medium text-term-fg">Photo library</Text>
-                  </Button>
-                  <Button
-                    onPress={() => { attachOpen.set(false); tapHaptic(); pasteFromClipboard(); }}
-                    class="min-h-[48px] flex-row items-center gap-3.5 px-5 active:bg-term-key"
-                    testID="attach-paste"
-                    accessibilityLabel="Paste clipboard"
-                  >
-                    <Icon src={pasteIcon} size={19} class="tint-term-fg" />
-                    <Text class="text-[16px] font-medium text-term-fg">Paste clipboard</Text>
-                  </Button>
-                </View>
-              </Popover>
+                </Popover>
 
+                <View class="h-[22px] w-px bg-term-border" />
 
-              <Scroll
-                horizontal
-                scrollbar={false}
-                keyboardShouldPersistTaps="always"
-                class="flex-1"
-                contentClass="flex-row items-center gap-1 pr-2"
-              >
-                {KEYBAR_FRONT.map(([label, seq]) => (
-                  <Button
-                    onPress={() => onKeyPress(label, seq)}
-                    onPressDown={() => onKeyDown(label, seq)}
-                    onPressUp={stopRepeat}
-                    testID={seq === "\r" ? "send" : undefined}
-                    class={`h-[29px] min-w-[30px] items-center justify-center rounded-full bg-term-key px-2.5 active:bg-term-key-press ${
-                      litKey() === label ? "border border-term-fg" : ""
+                <Scroll
+                  horizontal
+                  scrollbar={false}
+                  keyboardShouldPersistTaps="always"
+                  class="flex-1"
+                  contentClass="flex-row items-center pr-2"
+                >
+                  {KEYBAR_FRONT.map(([label, seq]) => (
+                    <Button
+                      onPress={() => onKeyPress(label, seq)}
+                      onPressDown={() => onKeyDown(label, seq)}
+                      onPressUp={stopRepeat}
+                      testID={seq === "\r" ? "send" : undefined}
+                      accessibilityLabel={label}
+                      class={`h-[40px] min-w-[38px] items-center justify-center rounded-full px-2.5 active:bg-term-key-press ${
+                      litKey() === label ? "bg-term-key-press" : ""
                     }`}
-                  >
-                    <Text class="text-[12.5px] font-medium text-term-fg">{label}</Text>
-                  </Button>
-                ))}
-                {agentShortcuts().map(([label, names]) => (
-                  <Button
-                    onPress={() => pressNamed(names, label)}
-                    class={`h-[29px] min-w-[30px] items-center justify-center rounded-full bg-term-key px-2.5 active:bg-term-key-press ${
-                      litKey() === label ? "border border-term-fg" : ""
+                    >
+                      <Text class="text-[15px] font-medium text-term-fg">{label}</Text>
+                    </Button>
+                  ))}
+                  {agentShortcuts().map(([label, names]) => (
+                    <Button
+                      onPress={() => pressNamed(names, label)}
+                      accessibilityLabel={label}
+                      class={`h-[40px] min-w-[38px] items-center justify-center rounded-full px-2.5 active:bg-term-key-press ${
+                      litKey() === label ? "bg-term-key-press" : ""
                     }`}
-                  >
-                    <Text class="text-[12.5px] font-medium text-term-fg">{label}</Text>
-                  </Button>
-                ))}
-                {KEYBAR_BACK.map(([label, seq]) => (
-                  <Button
-                    onPress={() => onKeyPress(label, seq)}
-                    onPressDown={() => onKeyDown(label, seq)}
-                    onPressUp={stopRepeat}
-                    class={`h-[29px] min-w-[30px] items-center justify-center rounded-full bg-term-key px-2.5 active:bg-term-key-press ${
-                      litKey() === label ? "border border-term-fg" : ""
+                    >
+                      <Text class="text-[15px] font-medium text-term-fg">{label}</Text>
+                    </Button>
+                  ))}
+                  {KEYBAR_BACK.map(([label, seq]) => (
+                    <Button
+                      onPress={() => onKeyPress(label, seq)}
+                      onPressDown={() => onKeyDown(label, seq)}
+                      onPressUp={stopRepeat}
+                      accessibilityLabel={label}
+                      class={`h-[40px] min-w-[38px] items-center justify-center rounded-full px-2.5 active:bg-term-key-press ${
+                      litKey() === label ? "bg-term-key-press" : ""
                     }`}
-                  >
-                    <Text class="text-[12.5px] font-medium text-term-fg">{label}</Text>
-                  </Button>
-                ))}
-              </Scroll>
+                    >
+                      <Text class="text-[15px] font-medium text-term-fg">{label}</Text>
+                    </Button>
+                  ))}
+                </Scroll>
+              </GlassCapsule>
 
+              <GlassCircle onPress={startVoice} size={kbdOpen() ? 44 : 50} tone="term" testID="voice" accessibilityLabel="Voice input">
+                <Icon src={micIcon} size={19} class={voiceOk() ? "tint-term-fg" : "tint-term-muted"} />
+              </GlassCircle>
 
-              <Button
-                onPress={startVoice}
-                class="h-[34px] w-[34px] items-center justify-center rounded-full transition-transform duration-150 active:scale-95 active:bg-term-key-press"
-                testID="voice"
-                accessibilityLabel="Voice input"
-              >
-                <Icon src={micIcon} size={18} class={voiceOk() ? "tint-term-fg" : "tint-term-muted"} />
-              </Button>
-
-              <Button
-                onPress={() => {
-                  tapHaptic();
-                  if (kbdOpen()) Keyboard.dismiss();
-                  else field.focus();
-                }}
-                class={`h-[34px] w-[34px] items-center justify-center rounded-full transition-all duration-150 active:scale-95 ${
-                  kbdOpen() ? "bg-term-fg" : "bg-term-key"
-                }`}
+              <GlassCircle
+                onPress={() => { if (kbdOpen()) Keyboard.dismiss(); else field.focus(); }}
+                size={kbdOpen() ? 44 : 50}
+                tone="term"
                 testID="kbd-toggle"
                 accessibilityLabel={kbdOpen() ? "Hide keyboard" : "Keyboard"}
               >
-                <Icon
-                  src={kbdOpen() ? chevronDownIcon : kbdIcon}
-                  size={kbdOpen() ? 18 : 17}
-                  class={kbdOpen() ? "tint-term-bg" : "tint-term-fg"}
-                />
-              </Button>
-            </GlassCapsule>
+                <Icon src={kbdOpen() ? chevronDownIcon : kbdIcon} size={19} class="tint-term-fg" />
+              </GlassCircle>
+            </View>
           </If>
 
-          {/* Invisible direct-to-terminal input field: zero duplicate text echo */}
+          {/* The keyboard's field, out of sight: what is typed goes straight to the terminal. */}
           <Input
             ref={field}
             value={burst()}

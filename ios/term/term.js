@@ -34,7 +34,7 @@ const ALT_ON = enc('\x1b[?1049h');
 const ALT_OFF = enc('\x1b[?1049l');
 const SYNC_WATCH_MS = 250;
 const SYNC_UNLOCK_MS = 600;
-const theme = { background: '#000000', foreground: '#f2f2f7', cursor: '#f2f2f7', selectionBackground: 'rgba(10, 132, 255, 0.36)' };
+const theme = { background: '#141417', foreground: '#f2f2f7', cursor: '#f2f2f7', selectionBackground: 'rgba(10, 132, 255, 0.36)' };
 document.documentElement.style.background = theme.background;
 
 const viewport = document.getElementById('vp');
@@ -519,6 +519,7 @@ const HIST_IDLE_MS = 1200, HIST_IDLE_MAX_MS = 4000, HIST_TIMEOUT_MS = 12000;
 // a half paint would splice the sync bytes into a multibyte character, measure a partial history
 // (and call it the end), and move the reader's line. The old screen stays until then.
 const HIST_SETTLE_MS = 350, HIST_SETTLE_MAX_MS = 900;
+const HIST_FADE_MS = 1500;
 let hist = historyInitial();
 let histPromise = null;   // the history rows the next paint brings (open / a fresh frame), or null
 let histIdle = 0, histIdleSince = 0, histTimeout = 0;
@@ -528,10 +529,15 @@ let olderBuf = null;
 let painting = 0; // fresh paints being written: their clears fire onScroll, not the reader
 const normalBuffer = () => xterm.buffer.active.type === 'normal';
 const atTop = () => normalBuffer() && xterm.buffer.active.viewportY === 0 && viewport.scrollTop <= 1;
+let histFade = 0;
 function histLabel() {
-  const text = atTop() ? topLabel(hist) : '';
+  const text = atTop() ? topLabel(hist, xterm.buffer.active.baseY) : '';
   if (histEl.textContent !== text) histEl.textContent = text;
   histEl.classList.toggle('on', Boolean(text));
+  // It shows while the reader moves at the top, then goes: it sits over the first line they came to read.
+  // "Loading earlier…" stays until the rows come.
+  clearTimeout(histFade);
+  if (text && !hist.pending) histFade = setTimeout(() => histEl.classList.remove('on'), HIST_FADE_MS);
 }
 function histRun(ev) {
   const r = historyStep(hist, ev);

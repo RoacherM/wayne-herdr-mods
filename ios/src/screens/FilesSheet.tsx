@@ -1,7 +1,7 @@
 import { computed, effect, List, safeArea, signal, Text, View } from "nsh";
 import { Button, Input } from "nsh/base";
 import { clientLog, rpc, status } from "../conn";
-import { BottomSheet, GlassCapsule, Icon, tapHaptic } from "../ui/controls";
+import { BottomSheet, GlassCapsule, Icon } from "../ui/controls";
 import chevronDownIcon from "../../assets/chevron-down.svg";
 import chevronIcon from "../../assets/chevron.svg";
 import fileDocIcon from "../../assets/file-doc.svg";
@@ -69,7 +69,6 @@ function createFilesModel(getRootId: () => string) {
   }
 
   async function toggleFolder(relPath: string) {
-    tapHaptic();
     const cur = expanded();
     if (cur.includes(relPath)) {
       expanded.set(cur.filter((p) => p !== relPath));
@@ -185,7 +184,6 @@ function FileTreeList(props: {
                 if (r.item.dir) {
                   m.toggleFolder(r.item.path);
                 } else {
-                  tapHaptic();
                   clientLog("info", "files.tap_file", {
                     rootId: m.activeRoot(),
                     path: r.item.path,

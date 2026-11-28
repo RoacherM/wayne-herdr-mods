@@ -19,7 +19,7 @@ const html = `<!doctype html><html><head><meta charset="utf-8">
    WebView's own long-press start a second selection with its Copy/Translate menu over ours: our
    drag handles appear under the finger at 380 ms, and the WebView's long-press then selected them
    (I-009, iOS 27.2 simulator, 2026-11-27). xterm's accessibility tree turns user-select back on. */
-html,body{margin:0;height:100%;overflow:hidden;-webkit-text-size-adjust:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#141417;overflow:hidden;-webkit-text-size-adjust:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #vp{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 6px;box-sizing:border-box}
 #host{width:max-content}
 .xterm .xterm-accessibility-tree{-webkit-user-select:none!important;user-select:none!important}

@@ -62,3 +62,11 @@ test('an ask that got no paint frees the next one; a reprint starts over', () =>
   assert.equal(topLabel(again.st), 'Loading earlier…');
   assert.equal(topLabel(initial()), '');
 });
+
+test('nothing to say at the top of a terminal with no history above the screen', () => {
+  // 2026-11-27 simulator: a fresh shell (one prompt line, nothing above) showed "Start of history"
+  // over its prompt for as long as the page was open.
+  const short = run([{ type: 'painted', promised: 150, baseY: 0, older: false }]);
+  assert.equal(topLabel(short.st, 0), '');
+  assert.equal(topLabel(short.st, 40), 'Start of history');
+});

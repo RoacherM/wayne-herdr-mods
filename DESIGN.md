@@ -723,22 +723,44 @@ npm run ios:dev                        # Mac 上的 iPhone 尺寸窗口（Cataly
 
 拼写还原：识别后，把结果里和热词只差大小写、或者只差空格/点/横线的地方，改回热词原样（只改整词，`testing` 不会被改）。只对 `SPELL` 表和你自己的词生效；`Node`、`push` 这类普通词只当提示、不强改。你的词写在 `~/.config/wayne-herdr-mods/voice-words.txt`，一行一个，`#` 开头是注释；终端所在文件夹名自动加入。
 
+## 原生 App 的样子（2026-11-27）
+
+用户先说界面「不够优雅」，和官方 Herdr、T3 Code 的手机版差得多；看了 Peek（`hyoban/peek`，MyGo 写的）之后说喜欢它；再看 iOS 26 备忘录的截图，说 Peek 就是这种 Liquid Glass 的样子。两版 HTML 原型（`.scratch/mygo-proto/` 扁平版、`.scratch/glass-proto/` 玻璃版，375 pt 宽）里选了玻璃版。没有换框架：原型里的每一处 NSH 都有对应的原生部件，换 MyGo 等于重写整个 App（见下）。
+
+参考：`docs/design-refs/README.md`（10 个 App 的 App Store 截图和逐个说明：Herdr、T3 Code、Termius、Prompt 3、La Terminal、Secure ShellFish、Claude、ChatGPT、Linear、Things 3）。和用户已定的规则冲突时，用户的规则赢（首页按 Mac 的工作区分组、一次一台 Mac、✎ 在工作区上，见「原生 App 首页」）。
+
+**规则（所有页面都照这个做）：**
+
+1. **玻璃只给浮在内容上的东西**：标签栏、Mac 分段、终端页的返回 / 文件圆钮、键条、选字菜单、弹窗关闭键。分组、行、终端本身用不透明的底色。iOS 26 上玻璃是系统的（`glassEffect: "regular"`），更早的系统退回半透明加模糊。
+2. **一组功能 = 一个胶囊，单个功能 = 一个圆钮**（备忘录的工具栏）：键条是一个胶囊，里面的键没有自己的底色，按下才有；语音、键盘各是一个圆钮。圆钮 44 pt（键盘收起时 50 pt）。
+3. **颜色**：页面 `#1b1b1d`（不是纯黑，玻璃要有东西可透），分组 `#262628`，终端 `#141417`（更深更冷，进出终端一眼分开）。只有一种强调色：系统蓝（主色）。琥珀 = 需要你，红 = 出错，绿点 = Mac 在线；这些只出现在小记号上，不给文字和整块底色上色。色值全在 `ios/theme.json`，代码里不写色值。
+4. **形状**：分组圆角 24 pt（`radius-container`），组内留 6 pt，按下的行圆角 14 pt（同心：24 − 6 − 4）；圆钮和胶囊是正圆 / 全圆角；`borderCurve: "continuous"`。
+5. **字**：系统字体；等宽只给终端。会话行第一行 17 pt 粗体（`label`），第二行 15 pt（`body`）；分组标题 15 pt 半粗灰色，不大写、不加字距。
+6. **系统的就用系统的**：标签栏（`TabBar`）、大标题（`headerLargeTitle`）、下拉刷新（`onRefresh`）、开关、提示框（`AlertDialog`）。
+7. **震动只给有意义的时刻**：按键、长按选中、复制、粘贴、语音开始和结束、开关、换 Mac（系统的选择震动）。普通的导航点击（返回、开文件、进终端、换标签）不震。以前 43 处点按都震。
+8. **界面上不出现内部编号**：终端页标题是程序名（和列表一样），副标题是「工作区 / 目录 · Mac」，不再显示 `t37`。
+9. **「Start of history」只在真有历史时出现，出现 1.5 秒就淡出**（`app/src/history-more.js` `topLabel(st, above)`）：以前一个新开的 shell（屏幕上方没有任何历史）一直在提示符上盖着这行字。「Loading earlier…」一直显示到行来为止。
+
+**没换 MyGo 的原因（2026-11-27 查的，MyGo v0.10.0）**：MyGo 在手机上的原生界面是它自己用 GPU 画的、仿各系统的样子（标签栏、导航、弹窗和选字菜单是系统的）；NSH 画的是 UIKit 控件本身。换过去要把 `ios/` 约 1 万行 TSX 和共用的 JS（加密、连接、终端会话）改写成 Go，终端照样是网页视图里的 xterm.js，Swift 宿主也照样要有。
+
+**第 2 批（要改 Swift，还没做）**：系统的粘贴按钮（`UIPasteControl`，不再每次弹「允许粘贴」）、长按菜单加「粘贴」、系统的选择手柄和放大镜、系统的转圈（`UIActivityIndicatorView`）。完整清单在用户确认前的审查里（39 条）。
+
 ## 原生 App 首页（收件箱）（2026-11-27）
 
 同一天改了五轮，最后用户在 HTML 原型（`.scratch/home-proto/`，三种画法 A/B/C）里选了 **A「设备 + 会话」**，并要求用 [shadcn-nsh](https://shadcn-nsh.aning.dev/) 的组件来做。之前的「所有 Mac 合成一张」被否：会话混在一起，设置里换 Mac 看不出变化。按状态分组（Needs you / Done / Working / Idle）和右上角的 ✎、设置页右上的外观/搜索也被否：「会话应该跟 Mac 上的工作区一起分组，✎ 只放在工作区上」「右上角这些图标不知道是干什么的」。范围按用户的说法：**一次只看一台 Mac，会话按那台 Mac 的工作区分组**。界面上的字全部用英文（用户 2026-11-27：「i only need english words」）；Mac 传来的数据（工作区名、agent 的提问、Mac 的名字）原样显示。
 
 文件：`ios/src/screens/HomeShell.tsx`（两个标签页的外壳 + Sessions）、`ios/src/screens/SettingsScreen.tsx`（Settings 标签页）、`ios/src/inbox.ts`（按工作区分组、行的标题、空状态这些纯逻辑，`test/inbox.test.mjs` 直接测）、`ios/src/ui/list.tsx`（大标题、带标题的分组卡片、行）、`ios/src/ui/home.tsx`（会话行、Mac 卡片、底栏标签）。
 
-- **布局**：底部浮着一条玻璃底栏，两个标签 **Sessions / Settings**；两页右上角都不放图标。Sessions 页：大标题 `Sessions`，下面横排每台已配对 Mac 一张卡片（按名字排序，选中时位置不变），再往下是选中那台 Mac 的会话。点卡片就换 Mac（`switchDesktop`），列表随之换成那台的。
-- **Mac 卡片**：左上是图标（名字里有 MacBook 用笔记本，否则用显示器），右上一个点（绿 = 在线，灰 = 不在线），下面是短名字（去掉「XX 的」「XX’s」）和橙点 + 需要你处理的数量。选中的卡片描主色边、底色带一层主色。没选中的 Mac 的状态和数量来自后台连接（`bgLinks` / `lists`）。读屏标签：`ByronWayne’s Mac mini, online, 4 need you`。
+- **布局**：系统的标签栏（nsh/mobile `TabBar`，iOS 26 上就是 Liquid Glass 的 `UITabBar`），两个标签 **Sessions / Settings**；标题是系统导航栏的大标题（`NavPage headerLargeTitle`，往上滑会收进导航栏）；两页右上角都不放图标。Sessions 页：大标题下是 Mac 分段（每台已配对 Mac 一段，按名字排序，选中时位置不变），再往下是选中那台 Mac 的会话。点另一段就换 Mac（`switchDesktop`，系统的选择震动），列表随之换成那台的。往下拉刷新列表（`Scroll onRefresh`；没连上时立刻检查连接 `wake()`）。
+- **Mac 分段**（`MacSwitch`，包着 `ToggleGroup` / `Toggle`）：一个玻璃胶囊，每段是图标（名字里有 MacBook 用笔记本，否则用显示器）、短名字（去掉「XX 的」「XX’s」）、一个小点（绿 = 在线，灰 = 不在线）和橙色的待处理数。选中的一段浮起一层（`glass-active`），名字加粗。没选中的 Mac 的状态和数量来自后台连接（`bgLinks` / `lists`）。读屏标签：`ByronWayne’s Mac mini, online, 4 need you`。
 - **按 Mac 上的工作区分组**，和 Herdr.app 一样：工作区按 Mac 布局里的顺序，组内终端按标签页、再按窗格的顺序（不按状态重排，状态靠右边的点）。没有活终端的工作区不显示；Mac 布局里找不到的终端放在最后一组 `Other`（它没有 ✎）。`inbox.ts` 的 `workspaces()`。
 - **新建终端（✎）放在每个工作区的标题右边**：点了直接在那个工作区建终端（`term.new`），建好后进终端页。不再有顶栏的 ✎ 和选工作区的弹窗。
-- **一行，字尽量少**：程序图标（放在库的图标方块里）· 标题（程序名；目录和工作区名不同时加 ` · 目录`，例如 `claude · tmp`）+ agent 说的话（没有就只有一行）· 右边一个点和时间。橙点 = 需要你，红点 = 出错，蓝点 = 完成，转圈 = 工作中。不写文字胶囊；等什么写在整行的读屏标签里（`Needs approval` / `Has a question` / `Needs login` / `Needs you` / `Error`）。
-- **Settings**：Connection（Current Mac、Paired Macs、Notifications 开关）、无标题一组（Appearance、Connected via、Send test notification）、Devices（Pair a Mac、Remove this Mac）。没有搜索：一共 8 行，一屏放得下；外观只在 Appearance 这一行里。
+- **一行两行字**（`SessionRow`）：程序图标（22 pt，不加方框）· 第一行程序名加粗，目录和工作区名不同时接一个普通字重的 ` · 目录`（例如 `claude · tmp`）；第二行先是时间，再是 agent 说的话（和备忘录的「日期 + 摘要」一样；两段是两个 `Text`）· 最右一列固定宽度的状态记号。橙点 = 需要你，红点 = 出错，蓝点 = 完成，系统样式的转圈 = 工作中，空闲什么都不放。颜色只用在这个记号上：等你回答的那句话用正文色，不用橙色。不写文字胶囊；等什么写在整行的读屏标签里（`claude · tmp, Needs approval, 要运行 npm test 吗？`）。
+- **Settings**：按用途分组，行前不放装饰图标：Connection（Current Mac、Paired Macs、Connected via）、Notifications（开关、Send test notification）、Display（Appearance）、Devices（Pair a Mac 用主色、Remove this Mac 用红色）。没有搜索：一共 8 行，一屏放得下。
 
 **组件库：shadcn-nsh 0.10（Apple 主题）。** 用 `npx -y shadcn-nsh@0.10 init --theme apple` 和 `add` 复制进 `ios/`（0.10 对应 nsh 0.6.1，0.11 起要 nsh 0.7.1）：`ios/lib/ui/`（主题读取、`sectionSurface` / `listRow` / `plainRow` / `RowDivider`、lucide 的 `Icon`）、`ios/components/ui/`（`Item*`、`Avatar`、`Pressable`、`Spinner`、`Switch`、`Empty` 等）、`ios/themes/apple/`、`ios/nsh-ui.json`。`lucide` 装在 `ios/package.json`（不要装进根目录的 `package.json`：`add` 在 `ios/` 没有 `package.json` 时会往上找到根目录）。`@/` 别名在 `ios/nsh.json` 的 `resolve.alias` 和 `ios/tsconfig.json` 里。
 - **颜色角色按 shadcn 的意思**：`primary` = 主色（iOS 蓝，深色 `#0a84ff`、浅色 `#007aff`），`accent` = 选中或按下的行用的浅底（`var(--muted)`）。以前我们的 `accent` 是蓝色、`primary` 是白/黑；这次对调后，原来的类名已全部改成新的意思（PairScreen/PreviewScreen 的白底黑字按钮改用 `bg-foreground text-background`）。
-- **分工**：内容（分组卡片、行、Mac 卡片、设置行、开关、空状态、转圈）用库里的部件；浮在内容上面的控件（底栏、✎、设置页右上胶囊、弹窗关闭键）仍是 `controls.tsx` 的 Liquid Glass。
+- **分工**：内容（分组、行、设置行、开关、空状态、转圈）用库里的部件和 `ui/home.tsx`；浮在内容上面的控件（Mac 分段、✎ 之外的圆钮、终端页的顶栏圆钮和键条、弹窗关闭键）用 `controls.tsx` 的 Liquid Glass；标签栏和导航栏用系统的。
 - **库文件可以改，但改了要写在文件里**：`components/ui/spinner.tsx` 加了减弱动态效果时不画、`accessibilityLabel` 和 `testID="spinner"`。
 
 - **转圈只有一个**：库里的 `Spinner`（`components/ui/spinner.tsx`，`animationName: "spin"`），Working 行、终端页的「Transcribing…」和「Reconnecting to …」都用它。以前终端页把 `spinner.svg` 当普通图标画，不会转，用户看到一个不动的四分之一圆（2026-11-27）。减弱动态效果时不画（旁边的字已经说明状态），不留一个停住的圆弧。`test/ios-spinner.test.mjs` 管住「没有屏幕用静态图画转圈，用到 `Spinner` 的都从库里来」。
@@ -749,11 +771,11 @@ npm run ios:dev                        # Mac 上的 iPhone 尺寸窗口（Cataly
 
 | 变化 | 做法 | 减弱动态效果 |
 |---|---|---|
-| 按下一行 | `listRow`：变暗到主题的 `pressed-opacity`，原生处理 | 同样（只是透明度） |
-| 按下 Mac 卡片 | `Pressable`：缩到 98% | 不缩 |
-| 选中另一张 Mac 卡片 | 边框和底色 150 ms 过渡 | 同样（只是颜色） |
+| 按下一行 | 会话行：组内一块圆角灰底（`muted`）；设置行：`listRow` 变暗到主题的 `pressed-opacity` | 同样（只是颜色、透明度） |
+| 选中另一台 Mac | 分段的底色 150 ms 过渡 + 系统的选择震动 | 同样（只是颜色） |
+| 按下圆钮（返回、文件、语音、键盘） | 缩到 0.95，150 ms | 系统处理 |
 | 按下工作区的 ✎ | 库的 `IconButton`：缩到 90% | 不缩 |
-| 按下底栏标签 / 圆钮 | 缩到 0.95，150 ms | 系统处理 |
+| 切换标签、往下拉刷新 | 系统的 `UITabBar`、`UIRefreshControl` | 系统处理 |
 | Working、重连、Transcribing… | 库里的 `Spinner` 转圈（800 ms 一圈） | 不画，旁边的字说明 |
 | 状态变了（点和第二行跟着换）、换 Mac 后整张列表换掉 | 不动画：状态一秒可能变好几次，动起来反而乱；行的位置不随状态变 | — |
 | 弹窗开关 | nsh `Sheet` 自己的滑入滑出 | nsh 处理 |

@@ -2,14 +2,15 @@
 // removing Macs, notifications, appearance. Rows are list.tsx's, on shadcn-nsh's parts.
 import { computed, safeArea, Scroll, signal, View } from "nsh";
 import { AlertDialog } from "nsh/base";
-import { Bell, BellRing, Check, Globe, Laptop, Monitor, ScanLine, SunMoon, Trash } from "lucide";
+import { Check } from "lucide";
 import {
   addingMac, connVia, desktops, disableNotifications, enableNotifications, forget, info, macStatuses,
   notifyEnabled, notifyPermission, paired, refreshNotifyStatus, sendTestNotification, status, switchDesktop,
   type Saved,
 } from "../conn";
 import { BottomSheet, fitDetent, STATUS_TEXT, tapHaptic } from "../ui/controls";
-import { ListGroup, ListRow, PageTitle, RowIcon, SwitchRow, ValueRow } from "../ui/list";
+import { TAB_BAR_ROOM } from "../ui/home";
+import { ListGroup, ListRow, SwitchRow, ValueRow } from "../ui/list";
 import { Icon } from "@/lib/ui/icons";
 import { density } from "@/lib/ui/surface";
 import { colors } from "@/lib/ui/theme";
@@ -42,7 +43,6 @@ export function SettingsTab(props: {
   }
 
   async function runTestNotify() {
-    tapHaptic();
     try {
       await sendTestNotification();
       testResult.set("Sent");
@@ -54,7 +54,6 @@ export function SettingsTab(props: {
   }
 
   async function confirmForget(desktopId?: string) {
-    tapHaptic();
     const target = desktops().find((d) => d.desktopId === desktopId) ?? paired();
     const name = target?.desktopName || "Mac";
     const res = await AlertDialog.show({
@@ -71,80 +70,37 @@ export function SettingsTab(props: {
   }
 
   return (
-    <View class="relative flex-1">
-      <Scroll class="flex-1" contentStyle={{ paddingBottom: safeArea().bottom + 108 }}>
-        <PageTitle>Settings</PageTitle>
-
+    <View class="relative flex-1 bg-background">
+      <Scroll class="flex-1" contentStyle={{ paddingBottom: safeArea().bottom + TAB_BAR_ROOM + 16 }}>
         <ListGroup title="Connection">
-          <ListRow
-            first
-            leading={<RowIcon icon={Laptop} />}
-            label="Current Mac"
-            value={macName()}
-            chevron
-            onPress={() => { tapHaptic(); picker.set("macs"); }}
-          />
-          <ListRow
-            first={false}
-            leading={<RowIcon icon={Monitor} />}
-            label="Paired Macs"
-            value={String(desktops().length)}
-            chevron
-            onPress={() => { tapHaptic(); picker.set("macs"); }}
-          />
-          <SwitchRow
-            first={false}
-            leading={<RowIcon icon={Bell} />}
-            label="Notifications"
-            checked={pushOn()}
-            onChange={toggleNotify}
-            testID="toggle-notify"
-          />
-        </ListGroup>
-
-        <ListGroup>
-          <ListRow
-            first
-            leading={<RowIcon icon={SunMoon} />}
-            label="Appearance"
-            value={APPEARANCE_LABEL[props.appearance()]}
-            chevron
-            onPress={() => { tapHaptic(); picker.set("appearance"); }}
-            testID="settings-appearance"
-          />
+          <ListRow first label="Current Mac" value={macName()} chevron onPress={() => picker.set("macs")} />
+          <ListRow first={false} label="Paired Macs" value={String(desktops().length)} chevron onPress={() => picker.set("macs")} />
           <ValueRow
             first={false}
-            leading={<RowIcon icon={Globe} />}
             label="Connected via"
             value={connVia() === "direct" ? "Local network" : (paired()?.relay ?? "Relay").replace(/^https?:\/\//, "")}
           />
+        </ListGroup>
+
+        <ListGroup title="Notifications">
+          <SwitchRow first label="Notifications" checked={pushOn()} onChange={toggleNotify} testID="toggle-notify" />
+          <ListRow first={false} label="Send test notification" value={testResult()} onPress={runTestNotify} testID="test-notify" />
+        </ListGroup>
+
+        <ListGroup title="Display">
           <ListRow
-            first={false}
-            leading={<RowIcon icon={BellRing} />}
-            label="Send test notification"
-            value={testResult()}
-            onPress={runTestNotify}
-            testID="test-notify"
+            first
+            label="Appearance"
+            value={APPEARANCE_LABEL[props.appearance()]}
+            chevron
+            onPress={() => picker.set("appearance")}
+            testID="settings-appearance"
           />
         </ListGroup>
 
         <ListGroup title="Devices">
-          <ListRow
-            first
-            leading={<RowIcon icon={ScanLine} tone="brand" />}
-            label="Pair a Mac"
-            tone="brand"
-            onPress={() => { tapHaptic(); addingMac.set(true); }}
-            testID="add-mac"
-          />
-          <ListRow
-            first={false}
-            leading={<RowIcon icon={Trash} tone="danger" />}
-            label="Remove this Mac"
-            tone="danger"
-            onPress={() => confirmForget()}
-            testID="forget-mac"
-          />
+          <ListRow first label="Pair a Mac" tone="brand" onPress={() => addingMac.set(true)} testID="add-mac" />
+          <ListRow first={false} label="Remove this Mac" tone="danger" onPress={() => confirmForget()} testID="forget-mac" />
         </ListGroup>
       </Scroll>
 
@@ -164,17 +120,16 @@ export function SettingsTab(props: {
                 label={d.desktopName || "Mac"}
                 detail={STATUS_TEXT[st] ?? st}
                 trailing={active ? <Icon icon={Check} size={18} tint={colors.brand} /> : undefined}
-                onPress={() => { tapHaptic(); switchDesktop(d.desktopId); picker.set(null); }}
+                onPress={() => { switchDesktop(d.desktopId); picker.set(null); }}
                 testID={`mac-${d.desktopId}`}
               />
             );
           })}
           <ListRow
             first={false}
-            leading={<RowIcon icon={ScanLine} tone="brand" />}
             label="Pair a Mac"
             tone="brand"
-            onPress={() => { tapHaptic(); picker.set(null); addingMac.set(true); }}
+            onPress={() => { picker.set(null); addingMac.set(true); }}
           />
         </Scroll>
       </BottomSheet>
@@ -192,7 +147,6 @@ export function SettingsTab(props: {
               label={APPEARANCE_LABEL[mode]}
               trailing={props.appearance() === mode ? <Icon icon={Check} size={18} tint={colors.brand} /> : undefined}
               onPress={() => {
-                tapHaptic();
                 props.onChangeAppearance(mode);
                 picker.set(null);
               }}
