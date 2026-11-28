@@ -477,6 +477,29 @@ Claude Code 自己怎么回应（`probe/wheel-batch.mjs`：复制一个旧会话
   - 试过、无效、已删：Swift 在 `viewDidLayoutSubviews` 里把 WKWebView 的 `isTextInteractionEnabled` 设为 false（实测一直是 true，从没生效）；页面拦 `selectstart`（WebView 照样选中）。
   - 模拟器复现：真 Swift 宿主 + 真 `TERM_HTML` 放进 nsh `<WebView>`，XCUITest 长按后读菜单项（脚手架在 `.scratch/i009/`，不入库）。旧代码 5 项全挂（菜单项是 `Copy` / `Translate`），新代码 5 项全过：只有 复制 / 全选（链接上多 打开链接）、复制写剪贴板后选区和菜单消失、全选后复制拿到整个缓冲区、打开链接、点空白清除。真机（iOS 27，同日）用户确认。
 
+### 选字时画面不动
+
+2026-11-27 iPhone 上报：agent 还在输出时选中文字，系统的 Copy 菜单一直消失又出现，直到输出停下。复现用 agy（`gemini-4-carbon-high`，2026-11-27）：它进备用屏后每秒约 12 个同步帧（`ESC[?2026h` … `ESC[?2026l`），用「光标上移 + 整行重写」原地重画，2,800 帧画 80 行回答（录下 328 KB）。两个原因：
+
+1. **菜单每帧重开**：每次写完 `layout()` 调 `renderSel()`，页面每帧发一次 `selMenu show`，Swift 每次 `presentEditMenu`。重开会先收起再弹出，所以菜单闪，点到的正好是收起的瞬间就什么都没发生。实测 50 帧发了 50 次，位置一次没变。
+2. **选区底下的字被换掉**：选区按格子坐标记，agy 原地重写这些格子。实测选中 `Re-evaluating`，4 秒后 Copy 得到 `Distinguishin`。
+
+规则：
+
+- **有选区时，新输出先存着，不画**（`app/src/sel-hold.js` `createHold`，`ios/term/term.js` `write()`）。收到就立刻 `ackNow` 给 Mac 记账：herdr-core 不能因为有人在读就停在窗口上。选区结束（Copy、点选区外、打字）时 `clearSel()` → `drawHeld()` 把存着的拼成一次写入画完，这些字节已经记过账，`writeRaw(..., { credited: true })` 不再记第二次。存满 1 MB（`HOLD_MAX`）就结束选区、全部画出，不丢字节。存着的字节属于当时那块屏：
+  - `fresh` 帧：先 `clearSel()`，存着的画在它前面（xterm 按顺序写）。
+  - `open`（新流）、`reset`：`dropHeld()` 丢掉。`xterm.write` 是异步的、`xterm.reset()` 是同步的，先画再 reset 会变成 reset 之后才画出旧屏。
+  - `size`：先 `clearSel()` 再挂同步等待，旧格子的帧在改尺寸之前画，它们的 `SYNC_OFF` 也解不开对新尺寸画面的等待。
+  - 更早的历史（`flushOlder`）会清屏重印、选区所在的行会动，先 `clearSel()`；选字时不发空闲预取（`histArmIdle`）。
+- **画面不能在没人知道的时候停着**：选区整个滚出屏幕（`renderSel`；单行选区横着移出屏幕也算）就结束；选字时滚到顶也不去要更早的历史（`histNear`），选区结束后再挂上空闲预取；手指去滚全屏程序（发给 Mac 的滚轮、`remoteCoast`）也结束，不然 Mac 那边滚了、手机却不动。
+- **只在菜单该挪的时候才告诉 Swift**：`menuKey(rect, url)`（取整后的位置 + 有没有链接）变了才发 `selMenu`；拖手柄、滚动、选到链接会变，画一帧不会变。
+- **Swift 挪菜单，不重开**（`SelectionMenu.swift`）：`willPresentMenuFor` / `willDismissMenuFor` 记着菜单在不在（`hide()` 立刻算关了）；在的话只 `updateVisibleMenuPosition(animated: false)`，链接有无变了再 `reloadVisibleMenu()`。
+- **系统自己关掉菜单时要能再叫出来**：触摸、键盘、弹窗都会让 UIKit 关菜单。Swift 在 `willDismissMenuFor` 发 `selection.action {action:'dismissed'}`，页面清掉 `menuAsked`，下一次变化就再要。手指从选区抬起（长按完、拖完手柄）和「全选」之后总会再要一次菜单；点一下（选区内外都算，包括「全选」之后）结束选区，所以选区不会结束不了。曾试过「点选区里面叫回菜单」：全选后每个格子都算「里面」，选区再也点不掉（agy 第二轮审查发现），已撤掉。
+- 协议不变：旧宿主、新页面照常；新 Swift 宿主配旧页面也只是少闪（旧页面仍每帧发）。
+- 测法：`node dev/sel-stream-smoke.mjs`（仿 agy 的帧），`node dev/sel-stream-smoke.mjs <录下的 raw>`（真 agy：`script -q FILE agy --model gemini-4-carbon-high …`）；`test/sel-hold.test.mjs`。旧代码：菜单 50 次、Copy 拿到别的字；新代码：0 次、Copy 拿到选中的字、字节记账一次不多不少、Copy 后画面跟上、reset 后不画旧屏。由 agy（`gemini-4-carbon-high`）独立审查过（2026-11-27）。
+- 待修（改动之前就有）：更早的历史画面的字节记了两次账：`collectOlder` 收到时 `ackNow` 一次，`flushOlder` → `writeRaw` 画完又记一次（agy 实测 611 B 的历史发了 `ack` 611 + 611）。
+- 已知：无头 Chrome 里长按一个占满整行的长词，xterm 自己的选区会被 Chrome 模拟的鼠标事件清掉（`hasSelection` 为 false），真机上没出现过，冒烟用短词避开。
+
 首屏可能比 `term.open` 的回复先到。页面在拿到流编号前先把输出存起来，拿到后再放（「终端会话状态机」的 `early`）。
 
 ## 终端会话状态机（2026-11-09）

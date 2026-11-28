@@ -20,6 +20,7 @@ import { UnicodeGraphemesAddon } from '@xterm/addon-unicode-graphemes';
 import { touchScroll } from '../../app/src/touch-scroll.js';
 import { atomic, indexOf, SYNC_OFF, SYNC_ON } from '../../app/src/paint.js';
 import { linkAt, rangeLength, safeHttpUrl, selectionFromCells, wordRangeAt } from '../../app/src/term-select.js';
+import { createHold, menuKey } from '../../app/src/sel-hold.js';
 import { textStyle } from '../../app/src/text-style.js';
 import { coastSteps } from '../../shared/coast.js';
 import { initial as historyInitial, MORE_MAX, step as historyStep, topLabel } from '../../app/src/history-more.js';
@@ -233,6 +234,8 @@ const selEndEl = document.getElementById('sel-e');
 let sel = null; // { start: { row, col }, end: { row, col }, url }
 let lpAnchor = null;
 let flashTimer = 0;
+let menuAsked = ''; // menuKey of the last selMenu sent: ask Swift again only when it changes
+const held = createHold(); // output that came while selecting (DESIGN.md「选字时画面不动」)
 
 function cellAtPoint(clientX, clientY) {
   const cell = cellNow();
@@ -251,10 +254,36 @@ function clearSel() {
   lpAnchor = null;
   if (!sel) return;
   sel = null;
+  menuAsked = '';
   xterm.clearSelection();
   if (selUi) selUi.style.display = 'none';
   post({ t: 'selMenu', show: false });
+  drawHeld();
+  // The idle history ask waited for the selection (histArmIdle): arm it again once nothing is held.
+  queueMicrotask(() => { if (!sel && hist.promised && !hist.prefetched) histArmIdle(); });
 }
+
+/**
+ * A finger lifted from the selection (long-press, a handle). The touch may have closed the menu
+ * without moving anything: then 'dismissed' cleared menuAsked and this shows it again; an open menu
+ * is left alone.
+ */
+function askMenuAgain() {
+  if (sel) renderSel();
+}
+
+/** The selection ended: what the Mac sent meanwhile is drawn now, in one write (it is credited already). */
+function drawHeld() {
+  const parts = held.take();
+  if (!parts.length) return;
+  const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.length; }
+  writeRaw(all, { promised: histPromise, credited: true });
+}
+
+/** A new stream or a reset: what was held belongs to the old screen and is dropped (it was credited). */
+function dropHeld() { held.take(); }
 
 function placeHandle(el, x, y, cellH, edge) {
   const visible = y + cellH > 0 && y < window.innerHeight && x >= -4 && x <= window.innerWidth + 4;
@@ -283,6 +312,10 @@ function renderSel() {
   const sy = rect.top + (sel.start.row - vpY) * cell.height;
   const ex = rect.left + sel.end.col * cell.width;
   const ey = rect.top + (sel.end.row - vpY) * cell.height;
+  // Scrolled wholly out of sight: nothing shows that the screen is held, so the selection ends.
+  const outY = ey + cell.height <= 0 || sy >= window.innerHeight;
+  const outX = sel.start.row === sel.end.row && (ex <= 0 || sx >= window.innerWidth); // one line, panned aside
+  if (outY || outX) { clearSel(); return; }
 
   selUi.style.display = 'block';
   placeHandle(selStartEl, sx, sy, cell.height, 'start');
@@ -294,6 +327,9 @@ function renderSel() {
     x: Math.min(sx, ex), y: Math.min(sy, ey),
     w: Math.max(cell.width, Math.abs(ex - sx)), h: Math.abs(ey - sy) + cell.height,
   };
+  const key = menuKey(menuRect, url);
+  if (key === menuAsked) return; // a frame was drawn, the selection did not move: the menu stays
+  menuAsked = key;
   post({ t: 'selMenu', show: true, rect: menuRect, url: Boolean(url) });
 }
 
@@ -338,7 +374,7 @@ function bindHandle(el, edge) {
     const next = selectionFromCells(xterm.buffer.active, cols, anchor, { row: pt.absRow, col: pt.col });
     applySel(next.start, next.end, null);
   }, { passive: false });
-  const endDrag = (e) => { e.stopPropagation(); anchor = null; };
+  const endDrag = (e) => { e.stopPropagation(); anchor = null; askMenuAgain(); };
   el?.addEventListener('touchend', endDrag, { passive: true });
   el?.addEventListener('touchcancel', endDrag, { passive: true });
 }
@@ -355,8 +391,11 @@ function selAction(action) {
     const url = sel?.url || safeHttpUrl(xterm.getSelection());
     clearSel();
     if (url) post({ t: 'openUrl', url });
+  } else if (action === 'dismissed') {
+    menuAsked = ''; // the system closed it (a touch, the keyboard, a sheet): the next change asks again
   } else if (action === 'all') {
     const b = xterm.buffer.active;
+    menuAsked = ''; // the system closes the menu for the action: always show it again
     xterm.selectAll();
     sel = { start: { row: 0, col: 0 }, end: { row: Math.max(0, b.length - 1), col: cols - 1 }, url: null };
     renderSel();
@@ -410,6 +449,7 @@ const stopTouch = touchScroll(viewport, xterm, {
     const hit = wordRangeAt(xterm, cell.col, cell.absRow);
     if (!hit) return;
     lpAnchor = { row: hit.start.row, col: hit.start.col };
+    menuAsked = ''; // a new long-press always brings the menu back, even on the same word
     post({ t: 'haptic' });
     applySel(hit.start, hit.end, hit.url);
   },
@@ -421,9 +461,10 @@ const stopTouch = touchScroll(viewport, xterm, {
     const next = selectionFromCells(xterm.buffer.active, cols, lpAnchor, { row: cell.absRow, col: cell.col });
     applySel(next.start, next.end, null);
   },
-  onLongPressEnd() { lpAnchor = null; },
+  onLongPressEnd() { lpAnchor = null; askMenuAgain(); },
   remoteCoast(v, cell) {
     if (xterm.modes.mouseTrackingMode === 'none') return false;
+    if (sel) clearSel(); // scrolling the program: the selection is over, the screen follows again
     if (!v) { post({ t: 'coast', stop: true }); return true; }
     const up = v > 0;
     const n = coastSteps(v, cell).length;
@@ -448,6 +489,7 @@ function toLatest() {
 
 xterm.onData((d) => {
   if (!MOUSE_REPORT.test(d)) return;
+  if (sel) clearSel(); // the finger scrolls the program on the Mac: do not hold its redraws
   post({ t: 'wheel', d });
   const ups = (d.match(/\x1b\[<64;|\x1b\[M`/g) ?? []).length;
   const downs = (d.match(/\x1b\[<65;|\x1b\[Ma/g) ?? []).length;
@@ -505,7 +547,8 @@ function histRun(ev) {
 /** Within a screen of the top of the history: time for more. */
 function histNear() {
   // While a paint is written, xterm fires onScroll for the clear itself: not the reader scrolling.
-  if (olderBuf || painting > 0) return;
+  // Not while selecting: the older paint reprints the screen and would end the selection.
+  if (olderBuf || painting > 0 || sel) return;
   if (normalBuffer() && xterm.buffer.active.viewportY <= xterm.rows) histRun({ type: 'near' });
   else histLabel();
 }
@@ -516,7 +559,8 @@ function histArmIdle() {
   if (!histIdle) histIdleSince = now;
   clearTimeout(histIdle);
   const wait = Math.max(0, Math.min(HIST_IDLE_MS, histIdleSince + HIST_IDLE_MAX_MS - now));
-  histIdle = setTimeout(() => { histIdle = 0; if (normalBuffer()) histRun({ type: 'idle' }); }, wait);
+  // Not while selecting: the older paint would end the selection. Drawing the held output arms it again.
+  histIdle = setTimeout(() => { histIdle = 0; if (normalBuffer() && !sel) histRun({ type: 'idle' }); }, wait);
 }
 /** Credit for bytes we have not drawn yet (a collected paint): herdr-core must not stop at its window. */
 function ackNow(n) {
@@ -533,6 +577,7 @@ function flushOlder() {
   let at = 0;
   for (const part of buf.parts) { all.set(part, at); at += part.length; }
   diag('term.more_paint', { promised: buf.promised, bytes: all.length, parts: buf.parts.length, ms: Math.round(performance.now() - buf.since) });
+  clearSel(); // this paint clears and reprints the screen with more rows above: the selection's rows move
   writeRaw(all, { fresh: true, older: true, promised: buf.promised, keep: buf.keep });
 }
 function collectOlder(bytes) {
@@ -555,10 +600,16 @@ function write(b64, fresh = false, older = false) {
     histPromise = null;
   }
   if (olderBuf) { collectOlder(bytes); return; }
+  if (sel && !fresh) {
+    // Credit now: herdr-core must not stop at its window while someone reads.
+    ackNow(bytes.length);
+    if (!held.keep(bytes)) clearSel(); // too much: draw it all rather than hold on
+    return;
+  }
   writeRaw(bytes, { fresh, older, promised: histPromise, keep: null });
 }
 
-function writeRaw(bytes, { fresh = false, older = false, promised = null, keep = null } = {}) {
+function writeRaw(bytes, { fresh = false, older = false, promised = null, keep = null, credited = false } = {}) {
   const t0 = performance.now();
   let last = bytes;
   let hasPaint = false;
@@ -600,6 +651,7 @@ function writeRaw(bytes, { fresh = false, older = false, promised = null, keep =
       appCursor: Boolean(xterm.modes.applicationCursorKeysMode),
     });
     if (follow.y && !placing) { placing = true; requestAnimationFrame(() => { placing = false; layout(); }); }
+    if (credited) return;
     unacked += bytes.length;
     if (unacked >= 8 * 1024) flush();
     else if (!ackTimer) ackTimer = setTimeout(flush, 30);
@@ -609,6 +661,7 @@ function writeRaw(bytes, { fresh = false, older = false, promised = null, keep =
 window.addEventListener('message', (e) => {
   let m; try { m = JSON.parse(e.data); } catch { return; }
   if (m.t === 'open') {
+    dropHeld();
     clearSel();
     abortSyncWatch('open');
     sized = Boolean(m.sized);
@@ -634,6 +687,9 @@ window.addEventListener('message', (e) => {
       diag('term.size_noop', { from, to, sized });
       return;
     }
+    // Held frames are for the old grid: drawn before the resize (xterm writes in order), and before the
+    // sync watch is armed, so their SYNC_OFF cannot end the wait for the Mac's new-grid paint.
+    clearSel();
     expectFrame = 'size';
     diag('term.size', { from, to, sized, vpW: viewport.clientWidth, vpH: viewport.clientHeight });
     if (sized) {
@@ -643,6 +699,7 @@ window.addEventListener('message', (e) => {
       resizeTo(m.cols, m.rows);
     }
   } else if (m.t === 'reset') {
+    dropHeld();
     clearSel();
     abortSyncWatch('reset');
     xterm.reset();
