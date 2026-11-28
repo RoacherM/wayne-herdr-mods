@@ -119,6 +119,7 @@ export function PairScreen() {
                 >
                   <NativePaste
                     fg={token("muted-foreground")}
+                    bg={token("muted")}
                     onPaste={(e) => { if (e.text) text.set(e.text.trim()); }}
                     accessibilityLabel="Paste"
                     testID="pair-paste"

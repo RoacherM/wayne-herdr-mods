@@ -86,7 +86,8 @@ final class PasteTarget: UIView {
 }
 
 /// `herdr.paste`: the system's paste button. Props `fg`, `bg` (theme colours), `label` (true: icon and
-/// "Paste"; else the icon alone). Emits `paste` with `{text}` or `{image, mime}`, `empty` when the
+/// "Paste"; else the icon alone). The fill is always opaque: the system does not take a clear or
+/// see-through one (the simulator drew it black; on the iPhone it became a blue-grey square, 2026-11-27). Emits `paste` with `{text}` or `{image, mime}`, `empty` when the
 /// pasteboard held nothing it takes. The system draws it and decides it is the user's paste: no prompt.
 final class PasteButton: NshComponent {
   private let target = PasteTarget()
@@ -125,7 +126,7 @@ final class PasteButton: NshComponent {
     cfg.displayMode = label ? .iconAndLabel : .iconOnly
     cfg.cornerStyle = .capsule
     cfg.baseForegroundColor = fg ?? .label
-    cfg.baseBackgroundColor = bg ?? .clear
+    cfg.baseBackgroundColor = (bg ?? .secondarySystemBackground).withAlphaComponent(1)
     let c = UIPasteControl(configuration: cfg)
     c.target = target
     c.frame = target.bounds

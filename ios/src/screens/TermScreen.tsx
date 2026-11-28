@@ -852,6 +852,7 @@ export function TermScreen(props: {
                   <If when={SYSTEM_PASTE}>
                     <NativePaste
                       fg={token("term-fg")}
+                      bg={token("term-paste")}
                       onPaste={(e) => insertPasted(e)}
                       onEmpty={() => flashNotice("Clipboard is empty")}
                       accessibilityLabel="Paste"
