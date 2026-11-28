@@ -7,7 +7,9 @@
 //   2. a reader in the middle of the history keeps the same line on screen when more arrives;
 //   3. a paint in two pieces (larger than herdr-core's credit window: the rest comes a round trip
 //      later) keeps the same line too, and is not taken for the end;
-//   4. scrolling near the top asks again; at the end the top says 已到最早 and no more asks go.
+//   4. scrolling near the top asks again; at the end the top says Start of history and no more asks go;
+//   5. every byte the page got is credited (`ack`) once: not again when a collected older paint is
+//      drawn (herdr-core would otherwise send past its window).
 // Needs: node ios/build-term.mjs, Google Chrome. Herdr.app's own core is never touched.
 //   node dev/history-smoke.mjs       → exit code 1 on a failure
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -59,7 +61,12 @@ try {
     core.release(reply.channel);
     return Buffer.concat(chunks).toString('base64');
   }
-  const send = (m) => page.evaluate((s) => window.dispatchEvent(new MessageEvent('message', { data: s })), JSON.stringify(m));
+  let sent = 0; // bytes given to the page as output
+  const send = (m) => {
+    if (m.t === 'out') sent += Buffer.from(m.d, 'base64').length;
+    return page.evaluate((s) => window.dispatchEvent(new MessageEvent('message', { data: s })), JSON.stringify(m));
+  };
+  const acked = () => page.evaluate(() => window.__posted.filter((m) => m.t === 'ack').reduce((n, m) => n + m.n, 0));
   const asks = () => page.evaluate(() => window.__posted.filter((m) => m.t === 'more').map((m) => m.have));
   /** A finger drag on the terminal, `dy` px down (older lines), in steps, then lifted with no flick. */
   const drag = (dy) => page.evaluate(async (dy) => {
@@ -120,7 +127,7 @@ try {
     await answer({ split: true });
     const a2 = (await view()).top;
     check(b2 === splitMid && b2 === a2, `a paint in two pieces keeps the line through both (${b2} → ${splitMid} → ${a2})`);
-    check((await view()).label !== '已到最早', 'and is not taken for the end');
+    check((await view()).label !== 'Start of history', 'and is not taken for the end');
   } else check(false, `the second ask went near the top (asks ${JSON.stringify(await asks())})`);
 
   // To the top: more is asked, and comes, until the end; then the top says so.
@@ -134,7 +141,7 @@ try {
   }
   const end = await view();
   check(end.top.includes('row 0001') || end.top.includes('row 0'), `the earliest kept row is reachable (${end.top})`);
-  check(end.on && end.label === '已到最早', `the top says 已到最早 (${end.label})`);
+  check(end.on && end.label === 'Start of history', `the top says Start of history (${end.label})`);
   // A reprint (fresh, not older) clears the buffer: that clear is not the reader scrolling up.
   // At the bottom there must be no ask at all; (near the top, asking again after a reprint is right.)
   await send({ t: 'toLatest' });
@@ -143,6 +150,8 @@ try {
   await send({ t: 'out', d: await paint(150), fresh: true, hist: 150 });
   await new Promise((r) => setTimeout(r, 400));
   check((await asks()).length === nEnd, 'a reprint fires no spurious ask');
+  const got = await acked();
+  check(got === sent, `every byte credited once (acked ${got} of ${sent})`);
   console.log('asks:', JSON.stringify(await asks()));
 } finally {
   await browser.close();

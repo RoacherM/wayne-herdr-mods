@@ -520,7 +520,7 @@ Claude Code 自己怎么回应（`probe/wheel-batch.mjs`：复制一个旧会话
 - **系统自己关掉菜单时要能再叫出来**：触摸、键盘、弹窗都会让 UIKit 关菜单。Swift 在 `willDismissMenuFor` 发 `selection.action {action:'dismissed'}`，页面清掉 `menuAsked`，下一次变化就再要。手指从选区抬起（长按完、拖完手柄）和「全选」之后总会再要一次菜单；点一下（选区内外都算，包括「全选」之后）结束选区，所以选区不会结束不了。曾试过「点选区里面叫回菜单」：全选后每个格子都算「里面」，选区再也点不掉（agy 第二轮审查发现），已撤掉。
 - 协议不变：旧宿主、新页面照常；新 Swift 宿主配旧页面也只是少闪（旧页面仍每帧发）。
 - 测法：`node dev/sel-stream-smoke.mjs`（仿 agy 的帧），`node dev/sel-stream-smoke.mjs <录下的 raw>`（真 agy：`script -q FILE agy --model gemini-4-carbon-high …`）；`test/sel-hold.test.mjs`。旧代码：菜单 50 次、Copy 拿到别的字；新代码：0 次、Copy 拿到选中的字、字节记账一次不多不少、Copy 后画面跟上、reset 后不画旧屏。由 agy（`gemini-4-carbon-high`）独立审查过（2026-11-27）。
-- 待修（改动之前就有）：更早的历史画面的字节记了两次账：`collectOlder` 收到时 `ackNow` 一次，`flushOlder` → `writeRaw` 画完又记一次（agy 实测 611 B 的历史发了 `ack` 611 + 611）。
+- 已修（2026-11-28）：更早的历史画面的字节曾记两次账：`collectOlder` 收到时 `ackNow` 一次，`flushOlder` → `writeRaw` 画完又记一次（agy 实测 611 B 的历史发了 `ack` 611 + 611；`history-smoke` 一整轮记了 398 180 / 204 834 B）。现在 `flushOlder` 传 `credited: true`，和选择时攒下的输出一样，画完不再记账。测法：`node dev/history-smoke.mjs` 的最后一条「every byte credited once」，比对页面收到的字节和 `ack` 总数。
 - 已知：无头 Chrome 里长按一个占满整行的长词，xterm 自己的选区会被 Chrome 模拟的鼠标事件清掉（`hasSelection` 为 false），真机上没出现过，冒烟用短词避开。
 
 首屏可能比 `term.open` 的回复先到。页面在拿到流编号前先把输出存起来，拿到后再放（「终端会话状态机」的 `early`）。

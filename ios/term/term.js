@@ -621,7 +621,8 @@ function flushOlder() {
   for (const part of buf.parts) { all.set(part, at); at += part.length; }
   diag('term.more_paint', { promised: buf.promised, bytes: all.length, parts: buf.parts.length, ms: Math.round(performance.now() - buf.since) });
   clearSel(); // this paint clears and reprints the screen with more rows above: the selection's rows move
-  writeRaw(all, { fresh: true, older: true, promised: buf.promised, keep: buf.keep });
+  // Each piece was credited as it came (collectOlder): not again once drawn.
+  writeRaw(all, { fresh: true, older: true, promised: buf.promised, keep: buf.keep, credited: true });
 }
 function collectOlder(bytes) {
   clearTimeout(olderBuf.timer);
