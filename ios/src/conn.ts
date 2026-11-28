@@ -367,10 +367,14 @@ const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
  */
 export async function sendImage(file: Blob & { name?: string }, address: string, name?: string) {
   if (file.size > MAX_UPLOAD_BYTES) throw new Error("Image is over 8 MB");
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  return sendImageBytes(new Uint8Array(await file.arrayBuffer()), file.type || "image/jpeg", address, name || file.name || "image");
+}
+
+/** An image's bytes (a paste: no file) → a file beside the terminal on the Mac. Returns the path on the Mac. */
+export async function sendImageBytes(bytes: Uint8Array, mime: string, address: string, name: string) {
   if (bytes.length > MAX_UPLOAD_BYTES) throw new Error("Image is over 8 MB");
-  const id = await uploadBytes(bytes, file.type || "image/jpeg");
-  const { path } = await rpc("image.put", { id, address, name: name || file.name || "image" }, 30_000);
+  const id = await uploadBytes(bytes, mime);
+  const { path } = await rpc("image.put", { id, address, name }, 30_000);
   return path as string;
 }
 

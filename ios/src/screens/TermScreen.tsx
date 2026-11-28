@@ -3,7 +3,7 @@ import type { InputRef, WebViewRef } from "nsh/types";
 import { Button, Input, NavPage, Popover } from "nsh/base";
 import {
   activeTermAddress, clearStreamListener, clientLog, info, linkEpoch, list, notify,
-  paired, recordOp, rpc, sendFile, sendImage, setStreamListener, status,
+  paired, recordOp, rpc, sendFile, sendImage, sendImageBytes, setStreamListener, status,
   termDrawn, termOpening, termOutputArrived, termRpcOpened, termTyped, termWebReady,
   transcribeAudio,
 } from "../conn";
@@ -16,6 +16,7 @@ import {
   base, GlassCapsule, GlassCircle, glassFallbackClass, glassStyle, Icon, spaceName, tapHaptic,
 } from "../ui/controls";
 import { FilesSheet } from "./FilesSheet";
+import { fromBase64, hostCan, hostHas, NativePaste, type PasteData } from "../ui/native";
 import { Spinner } from "@/components/ui/spinner";
 import checkIcon from "../../assets/check.svg";
 import chevronDownIcon from "../../assets/chevron-down.svg";
@@ -29,8 +30,13 @@ import photoIcon from "../../assets/photo.svg";
 import plusIcon from "../../assets/plus.svg";
 import xIcon from "../../assets/x.svg";
 
+/** The system's paste button and edit-menu Paste (no "Allow Paste?" prompt), where the Swift host has them. */
+const SYSTEM_PASTE = hostHas("herdr.paste");
+const MENU_PASTE = hostCan("selection.paste");
+const LOUPE = hostCan("selection.loupe");
+
 const KEYBAR_FRONT: [string, string][] = [
-  ["⌘V", "paste"], ["Esc", "\x1b"], ["⏎", "\r"], ["↑", "up"], ["↓", "down"], ["^C", "\x03"], ["⇧Tab", "\x1b[Z"],
+  ...(SYSTEM_PASTE ? [] : [["⌘V", "paste"] as [string, string]]), ["Esc", "\x1b"], ["⏎", "\r"], ["↑", "up"], ["↓", "down"], ["^C", "\x03"], ["⇧Tab", "\x1b[Z"],
 ];
 const KEYBAR_BACK: [string, string][] = [
   ["\\n", PASTE_LF], ["Tab", "\t"], ["←", "left"], ["→", "right"],
@@ -116,8 +122,12 @@ export function TermScreen(props: {
     else toPage.push(m);
   };
   // The system selection menu (Swift SelectionMenu) acts on the page's selection.
+  // Paste comes from the system's edit menu with what was pasted: typed here, and the page drops its selection.
   const offSelAction = host.available()
-    ? host.on("selection.action", (d: any) => post({ t: "selAction", action: d?.action }))
+    ? host.on("selection.action", (d: any) => {
+      if (d?.action === "paste") insertPasted(d);
+      post({ t: "selAction", action: d?.action });
+    })
     : null;
   function clearPing() {
     clearTimeout(pingTimer);
@@ -343,7 +353,10 @@ export function TermScreen(props: {
     } else if (m.t === "atLatest") {
       atLatest.set(Boolean(m.on));
     } else if (m.t === "selMenu") {
-      if (host.available()) host.call("selection.menu", m).catch(() => {});
+      // A Paste-only menu (a long-press on blank cells) needs a host whose menu has Paste.
+      if (host.available() && (!m.paste || MENU_PASTE)) host.call("selection.menu", m).catch(() => {});
+    } else if (m.t === "loupe") {
+      if (LOUPE) host.call("selection.loupe", m).catch(() => {});
     } else if (m.t === "more") {
       session.send({ type: "more", have: m.have });
     } else if (m.t === "wheel" && sid() !== null) {
@@ -387,14 +400,38 @@ export function TermScreen(props: {
     session.send({ type: "input", m: "term.press", p: { keys: klist } });
   }
 
+  /** What a paste brought (the system's paste button, the edit menu's Paste): typed into the terminal. */
+  async function insertPasted(p: PasteData) {
+    try {
+      if (p.image) {
+        uploading.set("pasted image");
+        const ext = p.mime === "image/png" ? "png" : "jpg";
+        const path = await sendImageBytes(fromBase64(p.image), p.mime || "image/jpeg", address, `pasted.${ext}`);
+        line.commit();
+        sync();
+        out(imageInput(path, 0, 1).d);
+        return;
+      }
+      if (!p.text) { flashNotice("Clipboard is empty"); return; }
+      tapHaptic();
+      line.commit();
+      sync();
+      out(pasteText(p.text.replace(/\r\n?/g, "\n")));
+    } catch (e: any) {
+      flashNotice(`Paste failed: ${e.message}`);
+    } finally {
+      uploading.set("");
+    }
+  }
+
+  /** The app's own paste, where the host has no system paste button: iOS asks "Allow Paste?" for it. */
   async function pasteFromClipboard() {
     try {
       if (await Clipboard.hasImage()) {
         const img = await Clipboard.readImage();
         if (img?.url) {
           uploading.set("clipboard image");
-          const res = await fetch(img.url);
-          const blob = await res.blob();
+          const blob = await (await fetch(img.url)).blob();
           const path = await sendImage(blob, address, "clipboard.png");
           line.commit();
           sync();
@@ -402,12 +439,7 @@ export function TermScreen(props: {
           return;
         }
       }
-      const txt = await Clipboard.readText();
-      if (!txt) { flashNotice("Clipboard is empty"); return; }
-      tapHaptic();
-      line.commit();
-      sync();
-      out(pasteText(txt.replace(/\r\n?/g, "\n")));
+      await insertPasted({ text: (await Clipboard.readText()) ?? "" });
     } catch (e: any) {
       flashNotice(`Paste failed: ${e.message}`);
     } finally {
@@ -794,15 +826,17 @@ export function TermScreen(props: {
                       <Icon src={photoIcon} size={19} class="tint-term-fg" />
                       <Text class="text-[16px] font-medium text-term-fg">Photo library</Text>
                     </Button>
-                    <Button
-                      onPress={() => { attachOpen.set(false); pasteFromClipboard(); }}
-                      class="min-h-[48px] flex-row items-center gap-3.5 px-5 active:bg-term-key"
-                      testID="attach-paste"
-                      accessibilityLabel="Paste clipboard"
-                    >
-                      <Icon src={pasteIcon} size={19} class="tint-term-fg" />
-                      <Text class="text-[16px] font-medium text-term-fg">Paste clipboard</Text>
-                    </Button>
+                    <If when={!SYSTEM_PASTE}>
+                      <Button
+                        onPress={() => { attachOpen.set(false); pasteFromClipboard(); }}
+                        class="min-h-[48px] flex-row items-center gap-3.5 px-5 active:bg-term-key"
+                        testID="attach-paste"
+                        accessibilityLabel="Paste clipboard"
+                      >
+                        <Icon src={pasteIcon} size={19} class="tint-term-fg" />
+                        <Text class="text-[16px] font-medium text-term-fg">Paste clipboard</Text>
+                      </Button>
+                    </If>
                   </View>
                 </Popover>
 
@@ -815,6 +849,16 @@ export function TermScreen(props: {
                   class="flex-1"
                   contentClass="flex-row items-center pr-2"
                 >
+                  <If when={SYSTEM_PASTE}>
+                    <NativePaste
+                      fg={token("term-fg")}
+                      onPaste={(e) => insertPasted(e)}
+                      onEmpty={() => flashNotice("Clipboard is empty")}
+                      accessibilityLabel="Paste"
+                      testID="paste"
+                      style={{ width: 40, height: 40 }}
+                    />
+                  </If>
                   {KEYBAR_FRONT.map(([label, seq]) => (
                     <Button
                       onPress={() => onKeyPress(label, seq)}

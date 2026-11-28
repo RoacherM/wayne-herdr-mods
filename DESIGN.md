@@ -743,7 +743,16 @@ npm run ios:dev                        # Mac 上的 iPhone 尺寸窗口（Cataly
 
 **没换 MyGo 的原因（2026-11-27 查的，MyGo v0.10.0）**：MyGo 在手机上的原生界面是它自己用 GPU 画的、仿各系统的样子（标签栏、导航、弹窗和选字菜单是系统的）；NSH 画的是 UIKit 控件本身。换过去要把 `ios/` 约 1 万行 TSX 和共用的 JS（加密、连接、终端会话）改写成 Go，终端照样是网页视图里的 xterm.js，Swift 宿主也照样要有。
 
-**第 2 批（要改 Swift，还没做）**：系统的粘贴按钮（`UIPasteControl`，不再每次弹「允许粘贴」）、长按菜单加「粘贴」、系统的选择手柄和放大镜、系统的转圈（`UIActivityIndicatorView`）。完整清单在用户确认前的审查里（39 条）。
+**第 2 批：系统自己的复制粘贴、放大镜和转圈（2026-11-27，Swift 宿主 + 原生组件）。** NSH 没有这几样，由 Swift 宿主注册成原生组件或处理函数（`ios/host/Sources/NativeParts.swift`、`SelectionMenu.swift`），并在 `app.params` 里告诉 App 有哪些：`components: ["herdr.paste", "herdr.spinner"]`、`features: ["selection.paste", "selection.loupe"]`（`ios/src/ui/native.tsx` `hostHas` / `hostCan`）。旧宿主、`nsh run` 的开发宿主和无头测试里没有，App 照旧用自己画的（`⌘V` 键、`+` 菜单的 Paste clipboard、画的圆环）。
+
+- **粘贴按钮是系统的 `UIPasteControl`**（`herdr.paste`）：终端键条最前面一个（替掉 `⌘V`），配对页输入框旁一个。系统认定这是用户自己的粘贴，不弹「允许粘贴」。能粘文字、链接和图片（图片转成 PNG，超过 3 MB 用 JPEG，走 `sendImageBytes` 上传到 Mac，和相册里选的图一样）。`+` 菜单里不再有 Paste clipboard。
+- **长按菜单有「粘贴」**，用的是系统标准的 `paste:` 命令：从 UIKit 建议的动作里取（找不到就自己建一个同样 action 的 `UICommand`），点了沿响应链到 `ShellController.paste(_:)`，在那里读剪贴板，同样不弹窗。只在菜单开着时（`pasteArmed`）接这个命令，不影响别的输入框。选中文字时菜单是 Copy / Paste / Select All（有链接再加 Open Link）；**长按空白处只有 Paste**（像空输入框那样），页面发 `selMenu {paste: true}`。粘贴的内容经 `selection.action {action:'paste', text | image}` 回到 `TermScreen.insertPasted`，和粘贴按钮走同一条路；页面收到 `paste` 就结束选区。
+- **菜单位置修正**：页面给的坐标是网页自己的（左上角是终端区的左上角），以前直接当成整个 App 的坐标用，菜单会比选区高出一个顶栏。现在 Swift 找到终端的 `WKWebView`，用 `convert(_:to:)` 换算。
+- **放大镜是系统的 `UITextLoupeSession`**（iOS 17+）：长按后拖动、拖选区手柄时，页面发 `loupe {phase: begin|move|end, x, y, caret}`（手指位置和正在动的那条边），Swift 开、移、关放大镜。手指抬起、选区结束都会发 `end`。
+- **转圈是系统的 `UIActivityIndicatorView`**（`herdr.spinner`）：`components/ui/spinner.tsx` 在有这个组件的宿主里用它（按 `side` 缩放中号转圈，颜色用主题色）。系统的转圈自己处理减弱动态效果。
+- **没换的：选区手柄仍是页面画的**。系统的手柄（`UITextSelectionDisplayInteraction`）要求被选的东西实现 `UITextInput`，终端是网页里画出来的字符格子，套上 `UITextInput` 等于在 Swift 里重写一遍选区；放大镜已经是系统的了。长按时长（380 ms）没改。
+- 协议兼容：新页面 + 旧宿主——旧宿主的参数里没有这些，App 不发 `paste` 菜单和 `loupe`，照旧用自己的粘贴；旧页面 + 新宿主——不会发 `paste` / `loupe`，菜单多一个 Paste，照常工作。
+- 测法：`node dev/term-touch-smoke.mjs`（页面：长按空白只要 Paste、长按词开放大镜、抬手关、Paste 结束选区；旧页面 4 项都挂）；模拟器上真 Swift 宿主的 XCUITest（`.scratch/b2/run.sh`，不入库，脚手架同 I-009）：系统粘贴按钮和菜单 Paste 拿到文字且不弹窗、App 自己读剪贴板拿不到（模拟器里是 `ERR_ACCESS_DENIED`）、长按空白只有 Paste、菜单贴着选区、拖动时放大镜会话是开着的、界面上有系统转圈（iOS 27.2 模拟器 iPhone 18 Pro Max，nsh 0.6.1）。
 
 ## 原生 App 首页（收件箱）（2026-11-27）
 

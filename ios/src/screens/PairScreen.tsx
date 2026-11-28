@@ -1,11 +1,15 @@
-import { Clipboard, computed, host, Image, Scroll, signal, Text, View } from "nsh";
+import { Clipboard, computed, host, Image, Scroll, signal, Text, token, View } from "nsh";
 import { Button, Input } from "nsh/base";
 import { addingMac, cancelPair, pairWith, problem, sas, status } from "../conn";
 import { CARD_CURVE, GlassCapsule, Icon, STATUS_TEXT } from "../ui/controls";
+import { hostHas, NativePaste } from "../ui/native";
 import arrowRightIcon from "../../assets/arrow-right.svg";
 import herdrIcon from "../../assets/herdr-icon.png";
 import pasteIcon from "../../assets/paste.svg";
 import scanIcon from "../../assets/scan.svg";
+
+/** The system's paste button (no "Allow Paste?" prompt), where the Swift host has it. */
+const SYSTEM_PASTE = hostHas("herdr.paste");
 
 export function PairScreen() {
   const text = signal("");
@@ -101,13 +105,26 @@ export function PairScreen() {
                   class="flex-1 text-[15.5px] text-foreground"
                   testID="pair-link"
                 />
-                <Button
-                  onPress={paste}
-                  class="h-9 w-9 items-center justify-center rounded-full active:bg-secondary"
-                  accessibilityLabel="Paste"
+                <If
+                  when={SYSTEM_PASTE}
+                  else={
+                    <Button
+                      onPress={paste}
+                      class="h-9 w-9 items-center justify-center rounded-full active:bg-secondary"
+                      accessibilityLabel="Paste"
+                    >
+                      <Icon src={pasteIcon} size={17} class="tint-muted-foreground" />
+                    </Button>
+                  }
                 >
-                  <Icon src={pasteIcon} size={17} class="tint-muted-foreground" />
-                </Button>
+                  <NativePaste
+                    fg={token("muted-foreground")}
+                    onPaste={(e) => { if (e.text) text.set(e.text.trim()); }}
+                    accessibilityLabel="Paste"
+                    testID="pair-paste"
+                    style={{ width: 36, height: 36 }}
+                  />
+                </If>
                 <Button
                   onPress={() => go()}
                   disabled={busy() || !text().trim()}

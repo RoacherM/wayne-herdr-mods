@@ -7,6 +7,7 @@ import NativeShell
 import QuickLook
 import UIKit
 import UserNotifications
+import WebKit
 
 private final class AppLogger {
   static let shared = AppLogger()
@@ -156,6 +157,7 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
   private let previewDir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("herdr-previews", isDirectory: true)
   private var currentPreviewURL: URL?
   private let selectionMenu = SelectionMenu()
+  private let loupe = Loupe()
 
   private func safePreviewURL(_ rawName: String) -> URL {
     let base = URL(fileURLWithPath: rawName).lastPathComponent
@@ -195,6 +197,8 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
       maxNodes: 500_000
     )
     registerHostHandlers()
+    NativeParts.register(on: app)
+    app.params = ["components": NativeParts.names, "features": ["selection.paste", "selection.loupe"]]
     guard let url = Bundle.main.url(forResource: "bundle", withExtension: "nshc", subdirectory: "nsh") else {
       AppLogger.shared.write("ERROR", "nsh.bundle.missing", "bundle.nshc not found")
       return
@@ -207,14 +211,61 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
     }
   }
 
-  /// The page's selection rect (CSS points, the WebView fills `app`) → the system menu.
+  /// The terminal page's web view: the largest one on screen. The page speaks in its own CSS points.
+  private func termWebView() -> UIView? {
+    var best: UIView?
+    func walk(_ v: UIView) {
+      if v is WKWebView, v.window != nil, !v.isHidden, v.bounds.width * v.bounds.height > (best.map { $0.bounds.width * $0.bounds.height } ?? 0) { best = v }
+      v.subviews.forEach(walk)
+    }
+    walk(app)
+    return best
+  }
+
+  /// A rect of the page (its CSS points) in `app`'s points. The web view sits under the terminal's top
+  /// bar, so the page's (0, 0) is not the app's: without this the menu stood a bar's height too high.
+  private func fromPage(_ r: CGRect) -> CGRect {
+    guard let web = termWebView() else { return r }
+    return web.convert(r, to: app)
+  }
+
+  private static func rect(_ any: Any?) -> CGRect {
+    let r = any as? [String: Any] ?? [:]
+    func num(_ key: String, _ fallback: Double) -> Double { (r[key] as? NSNumber)?.doubleValue ?? fallback }
+    return CGRect(x: num("x", 0), y: num("y", 0), width: max(1, num("w", 1)), height: max(1, num("h", 1)))
+  }
+
+  /// The page's selection rect → the system menu (`paste: true`: a long-press on blank cells, Paste alone).
   private func handleSelectionMenu(_ args: Any?) {
     let dict = args as? [String: Any] ?? [:]
     guard dict["show"] as? Bool == true else { selectionMenu.hide(); return }
-    let r = dict["rect"] as? [String: Any] ?? [:]
-    func num(_ key: String, _ fallback: Double) -> Double { (r[key] as? NSNumber)?.doubleValue ?? fallback }
-    let rect = CGRect(x: num("x", 0), y: num("y", 0), width: max(1, num("w", 1)), height: max(1, num("h", 1)))
-    selectionMenu.show(in: app, rect: rect, url: dict["url"] as? Bool ?? false)
+    selectionMenu.show(in: app, rect: fromPage(Self.rect(dict["rect"])), url: dict["url"] as? Bool ?? false,
+                       pasteOnly: dict["paste"] as? Bool ?? false)
+  }
+
+  /// The page's finger and the selection's moving edge → the system magnifier.
+  private func handleLoupe(_ args: Any?) {
+    let dict = args as? [String: Any] ?? [:]
+    let caret = fromPage(Self.rect(dict["caret"]))
+    let p = fromPage(CGRect(x: (dict["x"] as? NSNumber)?.doubleValue ?? 0, y: (dict["y"] as? NSNumber)?.doubleValue ?? 0, width: 1, height: 1)).origin
+    loupe.update(dict["phase"] as? String ?? "end", point: p, caret: caret, in: app)
+  }
+
+  // The edit menu's Paste (`paste:` from the standard edit actions) comes up the responder chain from
+  // `app` to here. Inside it the pasteboard is the user's paste: read without the "Allow Paste?" prompt.
+  override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+    if action == #selector(UIResponderStandardEditActions.paste(_:)) {
+      let pb = UIPasteboard.general
+      return selectionMenu.pasteArmed && (pb.hasStrings || pb.hasImages || pb.hasURLs)
+    }
+    return super.canPerformAction(action, withSender: sender)
+  }
+
+  override func paste(_ sender: Any?) {
+    guard selectionMenu.pasteArmed else { return }
+    var data: [String: Any] = ["action": "paste"]
+    if let p = Pasted.fromPasteboard() { data.merge(p) { a, _ in a } }
+    app.send("selection.action", data)
   }
 
   private func registerHostHandlers() {
@@ -226,6 +277,10 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
     app.handle("selection.menu") { [weak self] args, reply in
       self?.handleSelectionMenu(args)
       reply.resolve(nil)
+    }
+    app.handle("selection.loupe") { [weak self] args, reply in
+      self?.handleLoupe(args)
+      reply.resolve(["active": self?.loupe.active ?? false])
     }
 
     app.handle("haptic") { _, reply in

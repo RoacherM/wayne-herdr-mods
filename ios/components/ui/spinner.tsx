@@ -1,10 +1,15 @@
 // A spinner: a ring turning with its top arc in one color, the shape of work going on.
 // Derived from NSH examples/nsh-gallery-ui (Apache-2.0, © Longbridge); modified. See NOTICE.
+// Modified for Herdr: the system's indicator (UIActivityIndicatorView) where the Swift host has it.
 
 import { alpha, control, iconSize } from "../../lib/ui/theme";
 import { reduceMotion, View } from "nsh";
 
 import { trackLook } from "../../lib/ui/look";
+import { hostHas, NativeSpinner } from "../../src/ui/native";
+
+/** The system's indicator, where the Swift host registered it (checked once: it does not change). */
+const SYSTEM = hostHas("herdr.spinner");
 
 /** A spinner's size, on the theme's icon tiers: the ring's side is `iconSize`'s `sm`, `md` or
  * `lg` (12 / 16 / 20 points with a pointer, 16 / 20 / 24 on a touch screen). */
@@ -27,7 +32,7 @@ export interface SpinnerProps {
   size?: SpinnerSize;
   /** The ring's side in points, for a place that needs an exact size over the scale's. */
   side?: number;
-  /** What screen readers say it is doing ("工作中", "识别中"). */
+  /** What screen readers say it is doing ("Working", "Transcribing"). */
   accessibilityLabel?: string;
   /** The moving arc's color (the theme's text, a tone); the rest of the ring follows the theme's
    * `track` form: sunk, a groove behind the arc at the recipe's opacity — `tint` and `hairline` draw
@@ -54,6 +59,18 @@ export function Spinner(props: SpinnerProps) {
   const side = () =>
     props.side ??
     (props.size === "sm" ? iconSize.sm : props.size === "lg" ? iconSize.lg : iconSize.md);
+  if (SYSTEM) {
+    // The system's own: it turns as the system's do, and follows the system's motion settings.
+    return (
+      <NativeSpinner
+        testID="spinner"
+        accessibilityLabel={props.accessibilityLabel}
+        color={props.tint}
+        side={side()}
+        style={{ width: side(), height: side() }}
+      />
+    );
+  }
   const stroke = () => Math.max(MIN_STROKE, side() / STROKE_SHARE);
   return (
     <If when={!reduceMotion()}>

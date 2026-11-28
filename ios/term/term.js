@@ -19,7 +19,7 @@ import { Terminal } from '@xterm/xterm';
 import { UnicodeGraphemesAddon } from '@xterm/addon-unicode-graphemes';
 import { touchScroll } from '../../app/src/touch-scroll.js';
 import { atomic, indexOf, SYNC_OFF, SYNC_ON } from '../../app/src/paint.js';
-import { linkAt, rangeLength, safeHttpUrl, selectionFromCells, wordRangeAt } from '../../app/src/term-select.js';
+import { comparePos, linkAt, rangeLength, safeHttpUrl, selectionFromCells, wordRangeAt } from '../../app/src/term-select.js';
 import { createHold, menuKey } from '../../app/src/sel-hold.js';
 import { textStyle } from '../../app/src/text-style.js';
 import { coastSteps } from '../../shared/coast.js';
@@ -252,6 +252,7 @@ function cellAtPoint(clientX, clientY) {
 function clearSel() {
   if (flashTimer) { clearTimeout(flashTimer); flashTimer = 0; }
   lpAnchor = null;
+  loupeEnd();
   if (!sel) return;
   sel = null;
   menuAsked = '';
@@ -261,6 +262,30 @@ function clearSel() {
   drawHeld();
   // The idle history ask waited for the selection (histArmIdle): arm it again once nothing is held.
   queueMicrotask(() => { if (!sel && hist.promised && !hist.prefetched) histArmIdle(); });
+}
+
+/**
+ * The system magnifier (Swift Loupe) while a finger drags the selection: where the finger is and where
+ * the moving edge (`start` or `end`) is, in the page's points. An older host ignores it.
+ */
+let loupeOn = false;
+function loupe(phase, pt, edge) {
+  const cell = cellNow();
+  const screen = xterm.element?.querySelector('.xterm-screen');
+  if (!sel || !pt || !cell?.width || !screen) return;
+  const rect = screen.getBoundingClientRect();
+  const at = edge === 'start' ? sel.start : sel.end;
+  const caret = {
+    x: rect.left + at.col * cell.width, y: rect.top + (at.row - xterm.buffer.active.viewportY) * cell.height,
+    w: 2, h: cell.height,
+  };
+  loupeOn = true;
+  post({ t: 'loupe', phase, x: pt.clientX, y: pt.clientY, caret });
+}
+function loupeEnd() {
+  if (!loupeOn) return;
+  loupeOn = false;
+  post({ t: 'loupe', phase: 'end' });
 }
 
 /**
@@ -361,6 +386,7 @@ function bindHandle(el, edge) {
     anchor = edge === 'start'
       ? { row: sel.end.row, col: Math.max(0, sel.end.col - 1) }
       : { row: sel.start.row, col: sel.start.col };
+    loupe('begin', e.touches[0], edge);
   }, { passive: true });
   el?.addEventListener('touchmove', (e) => {
     e.preventDefault();
@@ -373,8 +399,9 @@ function bindHandle(el, edge) {
     if (!pt) return;
     const next = selectionFromCells(xterm.buffer.active, cols, anchor, { row: pt.absRow, col: pt.col });
     applySel(next.start, next.end, null);
+    loupe('move', t, comparePos({ row: pt.absRow, col: pt.col }, anchor) < 0 ? 'start' : 'end');
   }, { passive: false });
-  const endDrag = (e) => { e.stopPropagation(); anchor = null; askMenuAgain(); };
+  const endDrag = (e) => { e.stopPropagation(); anchor = null; loupeEnd(); askMenuAgain(); };
   el?.addEventListener('touchend', endDrag, { passive: true });
   el?.addEventListener('touchcancel', endDrag, { passive: true });
 }
@@ -391,6 +418,8 @@ function selAction(action) {
     const url = sel?.url || safeHttpUrl(xterm.getSelection());
     clearSel();
     if (url) post({ t: 'openUrl', url });
+  } else if (action === 'paste') {
+    clearSel(); // the app types what was pasted; the selection is done
   } else if (action === 'dismissed') {
     menuAsked = ''; // the system closed it (a touch, the keyboard, a sheet): the next change asks again
   } else if (action === 'all') {
@@ -447,11 +476,18 @@ const stopTouch = touchScroll(viewport, xterm, {
     const cell = cellAtPoint(pt.clientX, pt.clientY);
     if (!cell) return;
     const hit = wordRangeAt(xterm, cell.col, cell.absRow);
-    if (!hit) return;
+    if (!hit) {
+      // Blank cells: nothing to select, so the menu is Paste alone, at the finger (as in an empty text field).
+      const c = cellNow();
+      post({ t: 'haptic' });
+      post({ t: 'selMenu', show: true, paste: true, rect: { x: pt.clientX - 1, y: pt.clientY - (c?.height || 14) / 2, w: 2, h: c?.height || 14 }, url: false });
+      return;
+    }
     lpAnchor = { row: hit.start.row, col: hit.start.col };
     menuAsked = ''; // a new long-press always brings the menu back, even on the same word
     post({ t: 'haptic' });
     applySel(hit.start, hit.end, hit.url);
+    loupe('begin', pt, 'end');
   },
   onLongPressMove(pt) {
     if (!lpAnchor) return;
@@ -460,8 +496,9 @@ const stopTouch = touchScroll(viewport, xterm, {
     if (!cell) return;
     const next = selectionFromCells(xterm.buffer.active, cols, lpAnchor, { row: cell.absRow, col: cell.col });
     applySel(next.start, next.end, null);
+    loupe('move', pt, comparePos({ row: cell.absRow, col: cell.col }, lpAnchor) < 0 ? 'start' : 'end');
   },
-  onLongPressEnd() { lpAnchor = null; askMenuAgain(); },
+  onLongPressEnd() { lpAnchor = null; loupeEnd(); askMenuAgain(); },
   remoteCoast(v, cell) {
     if (xterm.modes.mouseTrackingMode === 'none') return false;
     if (sel) clearSel(); // scrolling the program: the selection is over, the screen follows again
