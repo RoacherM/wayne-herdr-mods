@@ -149,8 +149,31 @@ Herdr.app 0.1.18 原生 `main` 布局已经自带 `files` 文件树与 `changes`
 - 宿主（`host/terminals.js`）读取 `~/.config/herdr-app/shared.json`（按修改时间缓存，`watchFile` 2 秒一查）里 Herdr.app 内置 `new-menu` 缓存的 agent 表（`shared("new-menu.agents")` 的 `run` → `key`，`icon`、`tint`），以及 `programs.json`、`ALIASES` 和 `icons/<key>.svg`；手机直接使用宿主发来的 `icons`。图标 key 只按终端现在跑的程序算（agent 报的 `app`，否则前台程序）。
 - 不读 `shared("wayne-herdr-mods.programs")`：那是旧 `my-tabs` 按终端地址写的图标表，2026-11-26 移除 `my-tabs` 后没人再更新，却还留在 `shared.json` 里。旧宿主让它优先于前台程序，于是当时还是 shell 的终端，后来跑上 agy 也一直显示 `>_`（2026-11-27 MacBook Pro 的 iPhone 截图：「antigravity」一行配终端图标）。测试：`test/terminals.test.mjs`「a terminal's icon is what runs in it now」。
 - 前台是 shell 时一律是 shell 图标，不管上次报过什么（见上面「agent 退出后的图标」）。
-- Herdr 不认识的 agent（droid、devin、dim，2026-11-09）走 Herdr 自己的扩展点 `programs.json`：仓库带 `herdr-app/programs.json` 和 `herdr-app/agent-icons/`，`install` 把我们的 key 合并进用户的 `programs.json`（用户自己的项和其它字段不动；文件不是合法 JSON 就原样留着，stderr 提醒一次）。图标来自 ACP agent registry（`https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json`，2026-11-09）。`run` 还让它们进 Herdr 的「+」菜单。Herdr 认了 key 后，侧栏、标签栏、手机和 iOS 都自动跟上。加新 agent：把它的 ACP svg 放进 `herdr-app/agent-icons/`、`programs.json` 加一项，`install` 后再跑 `node ios/build-term.mjs`。
+- Herdr 不认识的 agent（droid、devin、dim，2026-11-09）走 Herdr 自己的扩展点 `programs.json`：仓库带 `herdr-app/programs.json` 和 `herdr-app/agent-icons/`，`install` 把我们的 key 合并进用户的 `programs.json`（用户自己的项和其它字段不动；文件不是合法 JSON 就原样留着，stderr 提醒一次）。图标来自 ACP agent registry（`https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json`，2026-11-09）。`run` 还让它们进 Herdr 的「+」菜单。Herdr 认了 key 后，侧栏、标签栏、手机和 iOS 都自动跟上。加新 agent 见下面「agent 图标的映射」。
 - 终端页顶栏中间显示这个图标，不再显示 agent 的名字（名字只给读屏，`aria-label`）。图标 key 变了才换（列表刷新很频繁）。测法：`dev/fake-desktop.mjs` + 无头 iPhone 打开 claude 和 zsh 终端，顶栏分别是 Claude 图标和终端图标（2026-11-06）。
+
+### agent 图标的映射（2026-11-27）
+
+用户：手机上会话左边的图标不对，epi 显示成「cli」；要把常见的 coding agent 都找齐、统一映射，不只这台 Mac 上有的。
+
+**原因（这台 Mac 上 herdr-core 报的前台进程，2026-11-27）**：只看进程名和脚本文件名不够。
+- epi：`~/.local/bin/epi` 是 shell 脚本，执行 `bun ~/.epi/current/dist/cli.js`，旧的 `programOf` 取脚本名 → `cli`。
+- Claude Code 原生安装：二进制是 `~/.local/share/claude/versions/2.1.332`，文件名是版本号。
+- Grok：`~/.grok/bin/grok` 和 `~/.grok/bin/agent` 都链到 `grok-macos-aarch64`（Cursor 的命令也叫 `agent`）。
+- npm 装的 agent 常是 `node …/node_modules/<包>/dist/index.js` 或 `cli.js`。
+
+**做法：一张表** `shared/agents.js` `AGENTS`（宿主和手机共用，纯函数）：每个 agent 的 `key`（图标 key，Herdr.app 已有的就用它的）、`cmds`（命令名）、`pkgs`（npm / PyPI 包名）、`dirs`（安装目录，如 `.epi`、`share/claude`）、`apps`（agent 自己报的名字，如 `claude-code`）。命令和包名来自各 agent 的安装文档和 ACP agent 注册表。`programOf(fg)`：
+1. 解释器（node / bun / python / deno / uv…）跑的脚本：先看 `node_modules` 里的包名；再看脚本文件名；文件名是 `cli` / `index` / `main` 这种入口名时，往上找目录，跳过 `dist` / `bin` / `current` / 版本号这种目录，`.epi` → `epi`。
+2. 二进制：按调用名（`argv[0]`）、进程名、去掉平台后缀的进程名（`grok-macos-aarch64` → `grok`）依次查表；文件名是版本号时按所在目录（`share/claude/versions/2.1.332` → `claude`）。
+3. 都不是 agent 时，返回原来的程序名（`vim`、`vite`、`some-tool`），行为和以前一样。
+
+`iconOf` 先查这张表（agent 报的 `app` 和程序名都行），再查 Herdr.app 的程序别名和 `new-menu` 的 `run`。手机的 `resolveIconKey` 用同一张表（旧宿主不给 `icon` 时）。
+
+**图标**：Herdr.app 已有的（claude、codex、gemini、copilot、cursor、opencode、amp、goose、kiro、kimi、grok、antigravity、crush、pi、omp、qoder、hermes 等）用 Herdr.app 自己的；没有的 26 个放在 `herdr-app/agent-icons/`（来源和是否着色见那里的 `SOURCES.md`）：优先 LobeHub（Herdr.app 自己的图标也来自它，有彩色版就用彩色、不着色；只有单色就跟主题着色），没有再用 ACP 注册表里各 agent 自己的标志。`herdr-app/programs.json` 给每个一项（名字、图标、着色、匹配名），**不写 `run`**：写了它们会全部出现在 Herdr.app 的「+」菜单里，不管装没装。Aider、Continue、iFlow、Plandex、Codebuff、gptme 两处都没有可用的 SVG（Aider 的是带字体的文字标志），用通用 agent 图标，名字照样认对。
+
+**手机拿图标**：先用打包进 App 的（`ios/build-term.mjs` 现在先读仓库里的 `programs.json`，再读 Herdr.app 里的；表里认得的 agent 只按 key 存一份）；没有时用 Mac 在 `terminals.list` 里发来的 SVG（`icons`，转成 `data:` URL，着色的先把墨色换成黑色），所以以后 Mac 上加了新 agent，手机不用重装也能显示。都没有时：agent 用通用 agent 图标，其它用通用程序图标。
+
+加新 agent：`shared/agents.js` 加一项；有图标的话 SVG 放进 `herdr-app/agent-icons/`、`programs.json` 加一项、`SOURCES.md` 记来源；`install` 后再跑 `node ios/build-term.mjs`。测法：`test/agents.test.mjs`（用这台 Mac 报的真实命令行，旧代码 epi 得到 `cli`）、`test/terminals.test.mjs`。
 
 ## 子 Agent 观测面板（已于 2026-11-24 移除）
 

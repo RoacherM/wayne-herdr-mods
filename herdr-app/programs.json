@@ -4,22 +4,258 @@
       "name": "Devin",
       "icon": "agent-icons/devin.svg",
       "tint": true,
-      "match": ["devin"],
-      "run": ["devin"]
+      "match": [
+        "devin"
+      ],
+      "run": [
+        "devin"
+      ]
     },
     "droid": {
       "name": "Droid",
       "icon": "agent-icons/droid.svg",
       "tint": true,
-      "match": ["droid"],
-      "run": ["droid"]
+      "match": [
+        "droid"
+      ],
+      "run": [
+        "droid"
+      ]
     },
     "dim": {
       "name": "Dim",
       "icon": "agent-icons/dim.svg",
       "tint": true,
-      "match": ["dim", "dimcode"],
-      "run": ["dim"]
+      "match": [
+        "dim",
+        "dimcode"
+      ],
+      "run": [
+        "dim"
+      ]
+    },
+    "auggie": {
+      "name": "Auggie",
+      "icon": "agent-icons/auggie.svg",
+      "tint": true,
+      "match": [
+        "auggie"
+      ]
+    },
+    "autohand": {
+      "name": "Autohand",
+      "icon": "agent-icons/autohand.svg",
+      "tint": true,
+      "match": [
+        "autohand"
+      ]
+    },
+    "cline": {
+      "name": "Cline",
+      "icon": "agent-icons/cline.svg",
+      "tint": true,
+      "match": [
+        "cline"
+      ]
+    },
+    "codebuddy": {
+      "name": "CodeBuddy",
+      "icon": "agent-icons/codebuddy.svg",
+      "tint": false,
+      "match": [
+        "codebuddy",
+        "cbc",
+        "codebuddy-code"
+      ]
+    },
+    "cortex": {
+      "name": "Cortex Code",
+      "icon": "agent-icons/cortex.svg",
+      "tint": true,
+      "match": [
+        "cortex",
+        "cortex-code"
+      ]
+    },
+    "corust": {
+      "name": "Corust Agent",
+      "icon": "agent-icons/corust.svg",
+      "tint": true,
+      "match": [
+        "corust",
+        "corust-agent"
+      ]
+    },
+    "crow": {
+      "name": "crow-cli",
+      "icon": "agent-icons/crow.svg",
+      "tint": true,
+      "match": [
+        "crow",
+        "crow-cli"
+      ]
+    },
+    "deepagents": {
+      "name": "DeepAgents",
+      "icon": "agent-icons/deepagents.svg",
+      "tint": true,
+      "match": [
+        "deepagents"
+      ]
+    },
+    "dirac": {
+      "name": "Dirac",
+      "icon": "agent-icons/dirac.svg",
+      "tint": true,
+      "match": [
+        "dirac",
+        "dirac-cli"
+      ]
+    },
+    "epi": {
+      "name": "Epi",
+      "icon": "agent-icons/epi.svg",
+      "tint": false,
+      "match": [
+        "epi"
+      ]
+    },
+    "fast-agent": {
+      "name": "fast-agent",
+      "icon": "agent-icons/fast-agent.svg",
+      "tint": true,
+      "match": [
+        "fast-agent"
+      ]
+    },
+    "glm": {
+      "name": "GLM",
+      "icon": "agent-icons/glm.svg",
+      "tint": false,
+      "match": [
+        "glm"
+      ]
+    },
+    "harn": {
+      "name": "Harn",
+      "icon": "agent-icons/harn.svg",
+      "tint": true,
+      "match": [
+        "harn"
+      ]
+    },
+    "junie": {
+      "name": "Junie",
+      "icon": "agent-icons/junie.svg",
+      "tint": false,
+      "match": [
+        "junie"
+      ]
+    },
+    "kilo": {
+      "name": "Kilo Code",
+      "icon": "agent-icons/kilo.svg",
+      "tint": true,
+      "match": [
+        "kilo",
+        "kilocode"
+      ]
+    },
+    "kimchi": {
+      "name": "Kimchi",
+      "icon": "agent-icons/kimchi.svg",
+      "tint": true,
+      "match": [
+        "kimchi"
+      ]
+    },
+    "minimax": {
+      "name": "MiniMax Code",
+      "icon": "agent-icons/minimax.svg",
+      "tint": false,
+      "match": [
+        "minimax",
+        "minimax-code"
+      ]
+    },
+    "minion": {
+      "name": "Minion Code",
+      "icon": "agent-icons/minion.svg",
+      "tint": true,
+      "match": [
+        "minion",
+        "minion-code"
+      ]
+    },
+    "openhands": {
+      "name": "OpenHands",
+      "icon": "agent-icons/openhands.svg",
+      "tint": false,
+      "match": [
+        "openhands"
+      ]
+    },
+    "poolside": {
+      "name": "Poolside",
+      "icon": "agent-icons/poolside.svg",
+      "tint": false,
+      "match": [
+        "poolside",
+        "pool"
+      ]
+    },
+    "qwen": {
+      "name": "Qwen Code",
+      "icon": "agent-icons/qwen.svg",
+      "tint": false,
+      "match": [
+        "qwen",
+        "qwen-code"
+      ]
+    },
+    "sigit": {
+      "name": "siGit Code",
+      "icon": "agent-icons/sigit.svg",
+      "tint": true,
+      "match": [
+        "sigit"
+      ]
+    },
+    "stakpak": {
+      "name": "Stakpak",
+      "icon": "agent-icons/stakpak.svg",
+      "tint": true,
+      "match": [
+        "stakpak"
+      ]
+    },
+    "trae": {
+      "name": "Trae Agent",
+      "icon": "agent-icons/trae.svg",
+      "tint": false,
+      "match": [
+        "trae",
+        "trae-cli",
+        "trae-agent"
+      ]
+    },
+    "vibe": {
+      "name": "Mistral Vibe",
+      "icon": "agent-icons/vibe.svg",
+      "tint": false,
+      "match": [
+        "vibe",
+        "vibe-acp",
+        "mistral-vibe"
+      ]
+    },
+    "vtcode": {
+      "name": "VT Code",
+      "icon": "agent-icons/vtcode.svg",
+      "tint": true,
+      "match": [
+        "vtcode"
+      ]
     }
   }
 }

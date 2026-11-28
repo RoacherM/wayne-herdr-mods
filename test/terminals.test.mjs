@@ -5,6 +5,9 @@ import { iconOf, programOf, project, readHerdrPrograms } from '../host/terminals
 
 test('a script run by an interpreter is named after the script', () => {
   assert.equal(programOf({ name: 'node', argv: ['node', '/opt/homebrew/bin/epi'] }), 'epi');
+  // 2026-11-27: epi showed as "cli" on the phone (its wrapper runs bun on ~/.epi/current/dist/cli.js).
+  assert.equal(programOf({ name: 'bun', argv: ['/Users/me/.bun/bin/bun', '/Users/me/.epi/current/dist/cli.js', '--approve'] }), 'epi');
+  assert.equal(project({ address: 't17', foreground: { name: 'bun', argv: ['/Users/me/.bun/bin/bun', '/Users/me/.epi/current/dist/cli.js'] } }).icon, 'epi');
   assert.equal(programOf({ name: 'python3', argv: ['python3', '-u', 'tools/agent.py', '--x'] }), 'agent');
   assert.equal(programOf({ name: 'bun', argv: ['bun', 'run', 'dev'] }), 'bun', 'a subcommand is not a script');
   assert.equal(programOf({ name: 'claude', argv: ['claude', '--dangerously-skip-permissions'] }), 'claude');

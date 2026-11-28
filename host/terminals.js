@@ -11,6 +11,7 @@
 import { readFileSync, statSync, unwatchFile, watchFile } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { agentKey, isAgent, programOf } from '../shared/agents.js';
 import { CREDIT, openCore, u32 } from './hc.js';
 
 const THROTTLE_MS = 250;
@@ -180,7 +181,7 @@ export function createTerminals({ coreOptions = {}, log = () => {}, onChange = (
         if (t.state !== 'live') continue;
         const p = project(t, h);
         if (p.icon && !(p.icon in out)) {
-          const entry = loadIcon(p.icon, Boolean(p.app), h);
+          const entry = loadIcon(p.icon, Boolean(p.app) || isAgent(p.icon), h);
           if (entry) out[p.icon] = entry;
         }
       }
@@ -193,7 +194,6 @@ export function createTerminals({ coreOptions = {}, log = () => {}, onChange = (
   };
 }
 
-const INTERPRETERS = /^(node|nodejs|python[0-9.]*|bun|deno|ruby|perl|php)$/;
 export const SHELLS = new Set(['zsh', 'bash', 'fish', 'sh', 'dash', 'nu', 'pwsh', 'powershell', 'cmd', 'elvish', 'xonsh', 'tcsh', 'csh', 'ksh', 'ion']);
 const ALIASES = {
   'claude-code': 'claude', agy: 'antigravity', 'cursor-agent': 'cursor', 'github-copilot': 'copilot',
@@ -214,17 +214,7 @@ const ALIASES = {
 };
 const NO_TINT = new Set(['claude', 'antigravity', 'epi', 'codex', 'pig', 'amp', 'kimi', 'kiro', 'crush']);
 
-/**
- * The program's name as a person would say it: a script run by an interpreter (`node …/bin/epi`)
- * is named after the script. Only the name goes to the phone, never argv.
- */
-export function programOf(fg) {
-  if (!fg?.name) return null;
-  if (!INTERPRETERS.test(fg.name)) return fg.name;
-  const script = (fg.argv ?? []).slice(1).find((a) => !a.startsWith('-'));
-  if (!script || !/[/.]/.test(script)) return fg.name; // `bun run dev`: no script file
-  return script.split('/').pop().replace(/\.(m?js|cjs|ts|py|rb|pl|php)$/, '') || fg.name;
-}
+export { programOf };
 
 const NO_HERDR = Object.freeze({ byKey: {}, byRun: {} });
 const record = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
@@ -249,12 +239,15 @@ export function readHerdrPrograms(shared) {
   return { byKey, byRun };
 }
 
-/** Program icon key as Herdr.app's sidebar resolves it: agent report first, else foreground program. */
+/**
+ * Program icon key: the agent's report first, else the program in front; a coding agent by the table in
+ * shared/agents.js (DESIGN.md「agent 图标的映射」), then Herdr.app's own names for programs.
+ */
 export function iconOf(app, program, herdr = NO_HERDR) {
   const raw = String(app || program || '').toLowerCase();
   if (!raw) return 'shell';
   if (SHELLS.has(raw)) return 'shell';
-  return ALIASES[raw] ?? herdr.byRun[raw] ?? raw;
+  return agentKey(raw) ?? ALIASES[raw] ?? herdr.byRun[raw] ?? raw;
 }
 
 function effectiveState(t) {

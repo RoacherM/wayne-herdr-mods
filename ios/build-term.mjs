@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { agentKey } from '../shared/agents.js';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -113,20 +114,20 @@ if (existsSync(herdrIconsDir)) {
   }
 }
 
-// programs.json gives agents Herdr knows only by extension (devin, droid, dim): register each
-// entry's icon under its key and every `match` name so a raw program-name lookup also hits.
-const programsPath = [join(herdrAppHome, 'programs.json'), join(here, '../herdr-app/programs.json')].find(existsSync);
-if (programsPath) {
+// programs.json gives agents Herdr knows only by extension (DESIGN.md「agent 图标的映射」): ours (the repo's,
+// always current) and then the user's installed one (theirs too). An entry's icon goes under its key; under
+// its `match` names too only for programs shared/agents.js does not know (the app maps those itself).
+const programFiles = [join(here, '../herdr-app/programs.json'), join(herdrAppHome, 'programs.json')].filter(existsSync);
+for (const programsPath of programFiles) {
   try {
     const { programs = {} } = JSON.parse(readFileSync(programsPath, 'utf8'));
     for (const [key, entry] of Object.entries(programs)) {
-      if (!entry.icon) continue;
-      const iconPath = [join(herdrAppHome, entry.icon), join(here, '../herdr-app', entry.icon)].find(existsSync);
+      if (!entry.icon || allKeys.has(key)) continue;
+      const iconPath = [join(here, '../herdr-app', entry.icon), join(herdrAppHome, entry.icon)].find(existsSync);
       if (!iconPath) continue;
-      const svg = readFileSync(iconPath, 'utf8');
-      for (const name of [key, ...(entry.match ?? [])]) {
-        if (!allKeys.has(name)) allKeys.set(name, { svg, tint: entry.tint !== false });
-      }
+      const icon = { svg: readFileSync(iconPath, 'utf8'), tint: entry.tint !== false };
+      allKeys.set(key, icon);
+      for (const name of entry.match ?? []) if (!agentKey(name) && !allKeys.has(name)) allKeys.set(name, icon);
     }
   } catch { /* a broken programs.json must not break the icon build */ }
 }

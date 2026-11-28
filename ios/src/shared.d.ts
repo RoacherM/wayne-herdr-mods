@@ -71,3 +71,9 @@ declare module "*/app/src/voice-hold.js" {
 declare module "*/app/src/term-select.js" {
   export const safeHttpUrl: (raw: unknown) => string | null;
 }
+declare module "*/shared/agents.js" {
+  export const AGENTS: { key: string; name: string; cmds?: string[]; pkgs?: string[]; dirs?: string[]; apps?: string[] }[];
+  export const agentKey: (raw?: string | null) => string | null;
+  export const isAgent: (key: string) => boolean;
+  export const agentName: (key: string) => string | null;
+}

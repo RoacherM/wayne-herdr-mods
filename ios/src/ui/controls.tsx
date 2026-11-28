@@ -2,7 +2,8 @@ import { colorScheme, host, Image, platform, safeArea, Text, token, View, window
 import type { JSX, SheetDetent, ViewStyle } from "nsh/types";
 import { Button, Sheet } from "nsh/base";
 import { Haptics, isAvailable as mobileAvailable } from "nsh/mobile";
-import type { Terminal } from "../conn";
+import { list, type Terminal } from "../conn";
+import { agentKey, isAgent } from "../../../shared/agents.js";
 import { base, formatRelTime, KIND_TEXT, spaceName } from "../inbox";
 import { PROG_ICONS } from "../prog-icons";
 
@@ -52,11 +53,6 @@ const SHELLS = new Set([
   "zsh", "bash", "fish", "sh", "dash", "nu", "pwsh", "powershell",
   "cmd", "elvish", "xonsh", "tcsh", "csh", "ksh", "ion",
 ]);
-const ALIASES: Record<string, string> = {
-  "claude-code": "claude",
-  agy: "antigravity",
-  "cursor-agent": "cursor",
-};
 
 export const tapHaptic = () => {
   if (mobileAvailable) {
@@ -83,19 +79,39 @@ export function Icon(props: { src: any; size?: number; class?: string }) {
   );
 }
 
+/** The icon key: the Mac's (the host resolves it, DESIGN.md「agent 图标的映射」), else ours from the same table. */
 export function resolveIconKey(t?: Terminal | null): string {
   if (!t) return "shell";
   if (t.icon) return t.icon;
   const raw = String(t.app || t.program || "").toLowerCase();
   if (!raw || SHELLS.has(raw)) return "shell";
-  return ALIASES[raw] ?? raw;
+  return agentKey(raw) ?? raw;
+}
+
+/**
+ * An icon the app was not built with, as the Mac sent it (`terminals.list` `icons`): an SVG as a `data:`
+ * URL, its ink made black first when it takes the tint (as build-term.mjs does for the bundled ones).
+ */
+const remoteIcons = new Map<string, { src: string; tint: boolean }>();
+function fromMac(key: string): { src: string; tint: boolean } | null {
+  const sent = list().icons?.[key];
+  if (!sent?.svg) return null;
+  const hit = remoteIcons.get(key);
+  if (hit) return hit;
+  const tint = Boolean(sent.tint);
+  const svg = tint
+    ? String(sent.svg).replace(/currentColor/g, "#000000").replace(/fill="(?:#fff|#ffffff|white)"/gi, 'fill="#000000"')
+    : String(sent.svg);
+  const entry = { src: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`, tint };
+  remoteIcons.set(key, entry);
+  return entry;
 }
 
 export function ProgIcon(props: { t?: Terminal | null; size?: number; tone?: "muted" | "term" }) {
   const n = props.size ?? 16;
   const key = resolveIconKey(props.t);
-  const fallback = props.t?.app ? PROG_ICONS.agent : PROG_ICONS.program;
-  const entry = PROG_ICONS[key] ?? fallback ?? PROG_ICONS.shell;
+  const fallback = props.t?.app || isAgent(key) ? PROG_ICONS.agent : PROG_ICONS.program;
+  const entry = PROG_ICONS[key] ?? fromMac(key) ?? fallback ?? PROG_ICONS.shell;
   const tintClass = entry.tint ? (props.tone === "term" ? "tint-term-fg" : "tint-muted-foreground") : undefined;
   return (
     <View class="items-center justify-center" style={{ width: n, height: n }}>
