@@ -768,7 +768,7 @@ npm run ios:dev                        # Mac 上的 iPhone 尺寸窗口（Cataly
 
 **第 2 批：系统自己的复制粘贴、放大镜和转圈（2026-11-27，Swift 宿主 + 原生组件）。** NSH 没有这几样，由 Swift 宿主注册成原生组件或处理函数（`ios/host/Sources/NativeParts.swift`、`SelectionMenu.swift`），并在 `app.params` 里告诉 App 有哪些：`components: ["herdr.paste", "herdr.spinner"]`、`features: ["selection.paste", "selection.loupe"]`（`ios/src/ui/native.tsx` `hostHas` / `hostCan`）。旧宿主、`nsh run` 的开发宿主和无头测试里没有，App 照旧用自己画的（`⌘V` 键、`+` 菜单的 Paste clipboard、画的圆环）。
 
-- **粘贴按钮是系统的 `UIPasteControl`**（`herdr.paste`）：终端键条最前面一个（替掉 `⌘V`），配对页输入框旁一个。系统认定这是用户自己的粘贴，不弹「允许粘贴」。能粘文字、链接和图片（图片转成 PNG，超过 3 MB 用 JPEG，走 `sendImageBytes` 上传到 Mac，和相册里选的图一样）。`+` 菜单里不再有 Paste clipboard。
+- **终端键条的粘贴键弹出系统的 Paste 气泡**（2026-11-28 改）：先试过系统的粘贴按钮 `UIPasteControl`（`herdr.paste`），模拟器里画得对，**真机上放在玻璃键条里只画出一个蓝色空方块**（底色改成不透明也一样，2026-11-28 用户截图）。推测是安全控件被上层玻璃效果判为遮挡，模拟器不查这个，没法在 Mac 上验证。现在键条最前面是一个普通的粘贴键（图标），按下后量出它在屏幕上的位置（nsh `measure()` 的 `pagePosition`），发 `selection.menu {show, paste: true, space: "app", rect}`，Swift 在键旁边弹出只有 Paste 的系统编辑菜单（`space: "app"`：坐标已是 App 的，不按终端网页换算）；点 Paste 走下面那条系统 `paste:` 命令，不弹「允许粘贴」。比系统按钮多点一下。宿主在 `features` 里报 `selection.paste-key` 才这样做，否则退回 `⌘V`。配对页的输入框旁仍用 `UIPasteControl`（不在玻璃里，未在真机上确认）。`+` 菜单在有粘贴键时不再有 Paste clipboard。
 - **长按菜单有「粘贴」**，用的是系统标准的 `paste:` 命令：从 UIKit 建议的动作里取（找不到就自己建一个同样 action 的 `UICommand`），点了沿响应链到 `ShellController.paste(_:)`，在那里读剪贴板，同样不弹窗。只在菜单开着时（`pasteArmed`）接这个命令，不影响别的输入框。选中文字时菜单是 Copy / Paste / Select All（有链接再加 Open Link）；**长按空白处只有 Paste**（像空输入框那样），页面发 `selMenu {paste: true}`。粘贴的内容经 `selection.action {action:'paste', text | image}` 回到 `TermScreen.insertPasted`，和粘贴按钮走同一条路；页面收到 `paste` 就结束选区。
 - **菜单位置修正**：页面给的坐标是网页自己的（左上角是终端区的左上角），以前直接当成整个 App 的坐标用，菜单会比选区高出一个顶栏。现在 Swift 找到终端的 `WKWebView`，用 `convert(_:to:)` 换算。
 - **放大镜是系统的 `UITextLoupeSession`**（iOS 17+）：长按后拖动、拖选区手柄时，页面发 `loupe {phase: begin|move|end, x, y, caret}`（手指位置和正在动的那条边），Swift 开、移、关放大镜。手指抬起、选区结束都会发 `end`。
@@ -776,6 +776,7 @@ npm run ios:dev                        # Mac 上的 iPhone 尺寸窗口（Cataly
 - **没换的：选区手柄仍是页面画的**。系统的手柄（`UITextSelectionDisplayInteraction`）要求被选的东西实现 `UITextInput`，终端是网页里画出来的字符格子，套上 `UITextInput` 等于在 Swift 里重写一遍选区；放大镜已经是系统的了。长按时长（380 ms）没改。
 - 协议兼容：新页面 + 旧宿主——旧宿主的参数里没有这些，App 不发 `paste` 菜单和 `loupe`，照旧用自己的粘贴；旧页面 + 新宿主——不会发 `paste` / `loupe`，菜单多一个 Paste，照常工作。
 - 测法：`node dev/term-touch-smoke.mjs`（页面：长按空白只要 Paste、长按词开放大镜、抬手关、Paste 结束选区；旧页面 4 项都挂）；模拟器上真 Swift 宿主的 XCUITest（`.scratch/b2/run.sh`，不入库，脚手架同 I-009）：系统粘贴按钮和菜单 Paste 拿到文字且不弹窗、App 自己读剪贴板拿不到（模拟器里是 `ERR_ACCESS_DENIED`）、长按空白只有 Paste、菜单贴着选区、拖动时放大镜会话是开着的、界面上有系统转圈（iOS 27.2 模拟器 iPhone 18 Pro Max，nsh 0.6.1）。
+  - 粘贴键（2026-11-28）：同一套 XCUITest 里放一个在玻璃胶囊中的键，点后 Paste 出现在键下方 15 pt，粘到文字、不弹窗；键盘弹起（隐藏输入框是第一响应者）时同样只粘给终端一次，不会同时粘进输入框。
 
 ## 原生 App 首页（收件箱）（2026-11-27）
 

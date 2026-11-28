@@ -198,7 +198,7 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
     )
     registerHostHandlers()
     NativeParts.register(on: app)
-    app.params = ["components": NativeParts.names, "features": ["selection.paste", "selection.loupe"]]
+    app.params = ["components": NativeParts.names, "features": ["selection.paste", "selection.loupe", "selection.paste-key"]]
     guard let url = Bundle.main.url(forResource: "bundle", withExtension: "nshc", subdirectory: "nsh") else {
       AppLogger.shared.write("ERROR", "nsh.bundle.missing", "bundle.nshc not found")
       return
@@ -235,12 +235,15 @@ final class ShellController: UIViewController, QLPreviewControllerDataSource {
     return CGRect(x: num("x", 0), y: num("y", 0), width: max(1, num("w", 1)), height: max(1, num("h", 1)))
   }
 
-  /// The page's selection rect → the system menu (`paste: true`: a long-press on blank cells, Paste alone).
+  /// The page's selection rect → the system menu (`paste: true`: Paste alone — a long-press on blank cells,
+  /// or the key strip's paste key). `space: "app"`: the rect is already in the app's points (an nsh view's
+  /// `measure()`), not the terminal page's.
   private func handleSelectionMenu(_ args: Any?) {
     let dict = args as? [String: Any] ?? [:]
     guard dict["show"] as? Bool == true else { selectionMenu.hide(); return }
-    selectionMenu.show(in: app, rect: fromPage(Self.rect(dict["rect"])), url: dict["url"] as? Bool ?? false,
-                       pasteOnly: dict["paste"] as? Bool ?? false)
+    let raw = Self.rect(dict["rect"])
+    let rect = dict["space"] as? String == "app" ? raw : fromPage(raw)
+    selectionMenu.show(in: app, rect: rect, url: dict["url"] as? Bool ?? false, pasteOnly: dict["paste"] as? Bool ?? false)
   }
 
   /// The page's finger and the selection's moving edge → the system magnifier.

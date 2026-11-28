@@ -1,5 +1,5 @@
 import { cleanup, Clipboard, computed, effect, host, Keyboard, keyboardFrame, lifecycle, Picker, safeArea, Scroll, signal, Text, token, View, WebView } from "nsh";
-import type { InputRef, WebViewRef } from "nsh/types";
+import type { InputRef, ViewRef, WebViewRef } from "nsh/types";
 import { Button, Input, NavPage, Popover } from "nsh/base";
 import {
   activeTermAddress, clearStreamListener, clientLog, info, linkEpoch, list, notify,
@@ -16,7 +16,7 @@ import {
   base, GlassCapsule, GlassCircle, glassFallbackClass, glassStyle, Icon, spaceName, tapHaptic,
 } from "../ui/controls";
 import { FilesSheet } from "./FilesSheet";
-import { fromBase64, hostCan, hostHas, NativePaste, type PasteData } from "../ui/native";
+import { fromBase64, hostCan, type PasteData } from "../ui/native";
 import { Spinner } from "@/components/ui/spinner";
 import checkIcon from "../../assets/check.svg";
 import chevronDownIcon from "../../assets/chevron-down.svg";
@@ -30,13 +30,18 @@ import photoIcon from "../../assets/photo.svg";
 import plusIcon from "../../assets/plus.svg";
 import xIcon from "../../assets/x.svg";
 
-/** The system's paste button and edit-menu Paste (no "Allow Paste?" prompt), where the Swift host has them. */
-const SYSTEM_PASTE = hostHas("herdr.paste");
+/**
+ * The edit menu's Paste (no "Allow Paste?" prompt), where the Swift host has it; `PASTE_KEY`: the key strip's
+ * paste key opens it at the key, as a text field's caret does. Not the system's paste button (UIPasteControl):
+ * inside the glass key strip the iPhone drew it as an empty blue square (2026-11-28), though the simulator drew
+ * it right. Without them, the ⌘V key reads the clipboard itself, and iOS asks.
+ */
 const MENU_PASTE = hostCan("selection.paste");
+const PASTE_KEY = MENU_PASTE && hostCan("selection.paste-key");
 const LOUPE = hostCan("selection.loupe");
 
 const KEYBAR_FRONT: [string, string][] = [
-  ...(SYSTEM_PASTE ? [] : [["⌘V", "paste"] as [string, string]]), ["Esc", "\x1b"], ["⏎", "\r"], ["↑", "up"], ["↓", "down"], ["^C", "\x03"], ["⇧Tab", "\x1b[Z"],
+  ...(PASTE_KEY ? [] : [["⌘V", "paste"] as [string, string]]), ["Esc", "\x1b"], ["⏎", "\r"], ["↑", "up"], ["↓", "down"], ["^C", "\x03"], ["⇧Tab", "\x1b[Z"],
 ];
 const KEYBAR_BACK: [string, string][] = [
   ["\\n", PASTE_LF], ["Tab", "\t"], ["←", "left"], ["→", "right"],
@@ -425,6 +430,16 @@ export function TermScreen(props: {
   }
 
   /** The app's own paste, where the host has no system paste button: iOS asks "Allow Paste?" for it. */
+  /** The paste key: the system's Paste over it. Its choice comes back as `selection.action` `paste` (insertPasted). */
+  let pasteKey: ViewRef | undefined;
+  async function askPaste() {
+    tapHaptic();
+    const m = await pasteKey?.measure().catch(() => null);
+    if (!m) { pasteFromClipboard(); return; }
+    const rect = { x: m.pagePosition.x, y: m.pagePosition.y, w: m.bounds.size.width, h: m.bounds.size.height };
+    host.call("selection.menu", { show: true, paste: true, space: "app", rect, url: false }).catch(() => pasteFromClipboard());
+  }
+
   async function pasteFromClipboard() {
     try {
       if (await Clipboard.hasImage()) {
@@ -826,7 +841,7 @@ export function TermScreen(props: {
                       <Icon src={photoIcon} size={19} class="tint-term-fg" />
                       <Text class="text-[16px] font-medium text-term-fg">Photo library</Text>
                     </Button>
-                    <If when={!SYSTEM_PASTE}>
+                    <If when={!PASTE_KEY}>
                       <Button
                         onPress={() => { attachOpen.set(false); pasteFromClipboard(); }}
                         class="min-h-[48px] flex-row items-center gap-3.5 px-5 active:bg-term-key"
@@ -849,16 +864,16 @@ export function TermScreen(props: {
                   class="flex-1"
                   contentClass="flex-row items-center pr-2"
                 >
-                  <If when={SYSTEM_PASTE}>
-                    <NativePaste
-                      fg={token("term-fg")}
-                      bg={token("term-paste")}
-                      onPaste={(e) => insertPasted(e)}
-                      onEmpty={() => flashNotice("Clipboard is empty")}
+                  <If when={PASTE_KEY}>
+                    <Button
+                      ref={(el) => (pasteKey = el)}
+                      onPress={askPaste}
                       accessibilityLabel="Paste"
                       testID="paste"
-                      style={{ width: 40, height: 40 }}
-                    />
+                      class="h-[40px] min-w-[38px] items-center justify-center rounded-full px-2.5 active:bg-term-key-press"
+                    >
+                      <Icon src={pasteIcon} size={18} class="tint-term-fg" />
+                    </Button>
                   </If>
                   {KEYBAR_FRONT.map(([label, seq]) => (
                     <Button

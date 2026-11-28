@@ -10,8 +10,11 @@ export function hostHas(name: "herdr.paste" | "herdr.spinner"): boolean {
   return Array.isArray(list) && list.includes(name);
 }
 
-/** Whether this host's edit menu has the system's Paste, and whether it shows the system magnifier. */
-export function hostCan(feature: "selection.paste" | "selection.loupe"): boolean {
+/**
+ * Whether this host's edit menu has the system's Paste, whether it shows the system magnifier, and whether it
+ * takes a menu rect in the app's points (`space: "app"`: the key strip's paste key).
+ */
+export function hostCan(feature: "selection.paste" | "selection.loupe" | "selection.paste-key"): boolean {
   if (!host.available()) return false;
   const list = host.params?.features;
   return Array.isArray(list) && list.includes(feature);

@@ -89,8 +89,7 @@
       "warn-tint": "color-mix(in srgb, var(--warn) 12%, transparent)",
       "destructive-tint": "color-mix(in srgb, var(--destructive) 12%, transparent)",
       "up-tint": "color-mix(in srgb, var(--up) 12%, transparent)",
-      "down-tint": "color-mix(in srgb, var(--destructive) 12%, transparent)",
-      "term-paste": "#2c2c30"
+      "down-tint": "color-mix(in srgb, var(--destructive) 12%, transparent)"
     },
     "dark": {
       "background": "#1b1b1d",
@@ -181,8 +180,7 @@
       "sidebar-border": "var(--line)",
       "sidebar-primary": "var(--primary)",
       "sidebar-primary-foreground": "var(--primary-foreground)",
-      "sidebar-ring": "var(--primary)",
-      "term-paste": "#2c2c30"
+      "sidebar-ring": "var(--primary)"
     },
     "theme": {
       "radius": "8px",
