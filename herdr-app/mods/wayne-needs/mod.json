@@ -1,0 +1,19 @@
+{
+  "place": "none",
+  "title": "Needs You",
+  "overlay": {
+    "kind": "dialog",
+    "width": 0.9,
+    "height": 0.86
+  },
+  "palette": [
+    {
+      "title": "Needs You: agents, sessions, herd",
+      "command": "mod.open",
+      "args": {
+        "name": "wayne-needs"
+      },
+      "words": "needs blocked done sessions herd board inbox agents"
+    }
+  ]
+}

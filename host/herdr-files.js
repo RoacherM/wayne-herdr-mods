@@ -66,9 +66,18 @@ function syncProgramsFile(appDir, rawOurs, onBadJson) {
   }
 }
 
+function syncKeysFile(appDir, rawOurs) {
+  const p = join(appDir, 'keys.json');
+  if (!existsSync(p)) return;
+  const merged = mergeKeys(readFileSync(p, 'utf8'), JSON.parse(rawOurs));
+  if (merged !== null) writeFileSync(p, merged);
+}
+
+const MERGED_FILES = new Set(['programs.json', 'keys.json']);
+
 export function syncHerdrDir(appDir, files, onBadJson = () => {}) {
   for (const [rel, text] of Object.entries(files)) {
-    if (rel === 'programs.json') continue;
+    if (MERGED_FILES.has(rel)) continue;
     const p = join(appDir, rel);
     if (existsSync(p) && readFileSync(p, 'utf8') === text) continue;
     mkdirSync(dirname(p), { recursive: true });
@@ -76,6 +85,29 @@ export function syncHerdrDir(appDir, files, onBadJson = () => {}) {
   }
   for (const rel of STALE_HERDR_FILES) rmSync(join(appDir, rel), { recursive: true, force: true });
   if (files['programs.json']) syncProgramsFile(appDir, files['programs.json'], onBadJson);
+  if (files['keys.json']) syncKeysFile(appDir, files['keys.json']);
+}
+
+// Add our key bindings to the user's keys.json (DESIGN.md「Needs You 浮层」): only keys they
+// haven't bound in that section, so a key they use is never taken. Null when nothing should be
+// written: no file (Herdr writes its defaults there; a file with only ours would drop them),
+// invalid JSON, or every key already bound.
+export function mergeKeys(currentText, ours) {
+  if (currentText == null) return null;
+  let current;
+  try { current = JSON.parse(currentText); } catch { return null; }
+  let changed = false;
+  const merged = { ...current };
+  for (const [section, binds] of Object.entries(ours)) {
+    const mine = { ...(current[section] ?? {}) };
+    for (const [key, action] of Object.entries(binds)) {
+      if (key in mine) continue;
+      mine[key] = action;
+      changed = true;
+    }
+    merged[section] = mine;
+  }
+  return changed ? `${JSON.stringify(merged, null, 2)}\n` : null;
 }
 
 // Merge our programs.json entries into the user's: ours own their keys, the rest is untouched

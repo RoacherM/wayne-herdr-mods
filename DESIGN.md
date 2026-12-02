@@ -124,13 +124,14 @@ iPhone 上的 Herdr App（网页版已停，2026-11-09）──wss /v1/client/<i
 
 Herdr.app 0.1.18 原生 `main` 布局已经自带 `files` 文件树与 `changes`（diffs）右侧面板、`tabs` 标签栏和 `pane` 窗格顶栏。因此 2026-11-26 移除了过去复制自 0.1.12/0.1.13 的 `layouts/main-preview.*`、`mods/my-files/`、`mods/my-pane/` 与 `mods/my-tabs/`，不再 fork 内置界面，直接跟着 Herdr.app 原生布局自动更新。
 
-现在 `herdr-app/` 只保留中继必需的两部分：
+现在 `herdr-app/` 里是中继必需的两部分，加上 `wayne-needs` 浮层：
 
 | 文件 | 是什么 | 入口 / 作用 |
 |---|---|---|
 | `mods/wayne-phones/` | 「手机」配对与语音 Key 弹窗（`mod.json`、`main.js`） | 通过 `mod.json` 的 `palette` 注册进 Herdr 命令面板（`⌘⇧P` 搜「手机 / phone / pair / relay」），或终端执行 `wayne-herdr-mods pair` 直接打开 |
 | `mods/wayne-usage/` | 「用量」弹窗：各家编码套餐的限额（`mod.json`、`main.js`），见下面「用量（wayne-usage）」 | 命令面板 `⌘⇧P` 搜「usage / limits / quota」 |
 | `programs.json`、`agent-icons/` | 补充 Herdr 内置表里没有的 agent 图标（`droid`、`devin`、`dim`） | 通过 Herdr 官方扩展点 `programs.json` 合并写入，不修改任何内置 mod |
+| `mods/wayne-needs/`、`keys.json` | 「Needs You」快捷键浮层，见下文「Needs You 浮层」 | `⌘⇧B`（`keys.json` 合并进用户的）或命令面板搜「needs / herd」 |
 
 ### agent 退出后的图标（2026-11-05）
 
@@ -270,6 +271,21 @@ Herdr.app 0.1.18 原生 `main` 布局已经自带 `files` 文件树与 `changes`
 | 按下 | 没有可按的东西（行只是读数） | — |
 
 测法（要先 `npm run relay:dev`、`node dev/fake-desktop.mjs`，把它打出的链接写进 `ios/probe/link.json`，链接用一次就失效）：`cd ios && nsh test probe/usage.test.tsx --target ios`。`nsh test` 按不到系统标签栏（headless 也不画它），所以这个测试打开 `ios/probe/UsageProbe.tsx`：同一个配对页，配完直接是导航页里的 Usage 标签（左上角一个透明的「Light」点一下切浅色，只在探针里）。fake-desktop 跑的是真的后台服务，所以数是这台 Mac 自己的。截图 `/tmp/shots-usage/`。2026-12-06 结果（iOS 27.2 模拟器 iPhone 18 Pro Max，nsh 0.6.1）：过；深浅色截图里四家都在、对齐、没开始的窗口不显示。纯逻辑：`node --test test/ios-usage.test.mjs`。
+
+## Needs You 浮层
+
+借 board-tui 的形态（快捷键秒弹秒关、一屏看清要你处理的事、单键回复），数据只用 Herdr 和 herd 已经公开的东西，不绑 Vercel Board。
+
+- **入口**：`⌘⇧B` 打开 / 再按关闭（`mod.open:wayne-needs`，Herdr 的 `mod.open` 对已开的会关掉），命令面板也有一项。`mod.json` 声明 `dialog`（宽 90%、高 86%）：居中、压暗、点外面或 Esc 关。
+- **三个视图**（⇥ / ⇧⇥ 切换，标题上是条数）：
+  - **Needs you**：`terminals()` 里 `live` 且状态是 `blocked` / `error` / `done` 的终端（所有机器，含 `hc run` 起的无窗格子终端），然后是还没收口、有未回应告警的 herd 项目。阻塞和出错在前，其次已完成；同级里等得最久的在前。
+  - **Sessions**：所有 `live` 终端，`hc` 子终端缩进在父终端下（父终端不在了就放顶层）。
+  - **Herd**：左侧窄项目栏（未收口在前）+ 右侧实时泳道流程图（`flow.js`）：每个成员一列（按出场顺序排，列头显示板上状态与实时终端点）、每帖一个方块、按因果分层、`@` 派活与 `[done]`/`[rework]` 回报走直角圆角连线、未回应的调用落到虚线 `working` 方块、herd-watch 告警标为红菱形短词，点击方块在底栏看原文；每 3 秒随 `~/herd` 刷新并把新帖滚入视野。
+- **粒度边界**：L1 终端/会话（OSC 7501 状态 + hc 父子）+ L2 herd 公告板。不读各家 agent 的私有转录（L3）：单 agent 内部要你拍板时，它自己的状态就是 `blocked`，L1 已经能看到；旧 `wayne-board` 就是因为扫转录又慢又脆被删掉的（见下一节）。
+- **herd 的规则**（`model.js` `herdProject` + `flow.js`）：最后一帖是 coordinator 发的、以 `[done]` 开头（不带 @）的总结帖，项目算收口。未回应告警 = `alerts.jsonl` 里时间晚于 coordinator 最后一帖的条目；coordinator 在板上发过帖就算回应过。`@name` / `@all` / `@fix` 与打回正则和 `herd-watchd` 一致。
+- **右侧预览**：Needs you / Sessions 选中终端时显示 `hc read --lines 0` 画面底部 30 行（去掉提示符下的空行），每 1.5 秒刷新一次；浮层关着时不轮询（它只活在打开期间）。
+- **按键**：↑↓ / j k 选，↵（或双击）去那里：有窗格就 `pane.focus {terminal}`，没有就 `terminal.peek`（和 Herdr 自带 agents 列表一样）；herd 去 coordinator 终端。`u` 回复：终端走 `hc send`，对 `blocked` 的加 `--force`（这时你打的字就是对它弹窗的回答，hc 不加这个会拒绝）；herd 走 `herd-post <项目> coordinator <文字>`。Esc 先退出回复，再按关闭。
+- **快捷键合并**（`host/herdr-files.js` `mergeKeys`）：`install` 只在用户没绑这个键时加上；用户没有 `keys.json`（Herdr 用内置默认）或文件不是合法 JSON 时不写，免得一个只有我们这一项的文件把默认键全盖掉。代价：Herdr 文档说 keys.json 一旦被改动就整份算用户的，以后 Herdr 新增的默认快捷键要手动加。
 
 ## 子 Agent 观测面板（已于 2026-11-24 移除）
 
