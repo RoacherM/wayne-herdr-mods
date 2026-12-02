@@ -16,11 +16,20 @@ test('no current file: writes our programs only', () => {
 });
 
 test('the user’s programs and other top-level fields stay; ours are added', () => {
-  const current = JSON.stringify({ shells: ['xonsh'], programs: { epi: { name: 'Epi', icon: 'icons/epi.svg', tint: false, match: ['epi'], run: ['epi'] } } });
+  const current = JSON.stringify({ shells: ['xonsh'], programs: { mytool: { name: 'MyTool', icon: 'icons/mytool.svg', tint: true, match: ['mytool'], run: ['mytool'] } } });
   const out = JSON.parse(mergePrograms(current, OURS));
   assert.deepEqual(out.shells, ['xonsh']);
-  assert.equal(out.programs.epi.name, 'Epi');
+  assert.equal(out.programs.mytool.name, 'MyTool');
   for (const key of Object.keys(OURS.programs)) assert.deepEqual(out.programs[key], OURS.programs[key]);
+});
+
+test('paco and epi both point at the parrot icon', () => {
+  assert.equal(OURS.programs.paco?.icon, 'agent-icons/paco.svg');
+  assert.equal(OURS.programs.paco?.tint, false);
+  assert.equal(OURS.programs.epi?.icon, 'agent-icons/paco.svg');
+  assert.equal(OURS.programs.epi?.tint, false);
+  const svg = readFileSync(join(here, '../herdr-app', OURS.programs.paco.icon), 'utf8');
+  assert.ok(svg.includes('#7aa2f7') && svg.includes('#FFDB8D'), 'paco.svg should use the parrot colours');
 });
 
 test('an old entry under one of our keys is replaced by ours', () => {

@@ -4,10 +4,13 @@ import assert from 'node:assert/strict';
 import { iconOf, programOf, project, readHerdrPrograms } from '../host/terminals.js';
 
 test('a script run by an interpreter is named after the script', () => {
-  assert.equal(programOf({ name: 'node', argv: ['node', '/opt/homebrew/bin/epi'] }), 'epi');
-  // 2026-11-27: epi showed as "cli" on the phone (its wrapper runs bun on ~/.epi/current/dist/cli.js).
-  assert.equal(programOf({ name: 'bun', argv: ['/Users/me/.bun/bin/bun', '/Users/me/.epi/current/dist/cli.js', '--approve'] }), 'epi');
-  assert.equal(project({ address: 't17', foreground: { name: 'bun', argv: ['/Users/me/.bun/bin/bun', '/Users/me/.epi/current/dist/cli.js'] } }).icon, 'epi');
+  assert.equal(programOf({ name: 'node', argv: ['node', '/opt/homebrew/bin/paco'] }), 'paco');
+  assert.equal(programOf({ name: 'node', argv: ['node', '/opt/homebrew/bin/epi'] }), 'paco');
+  // 2026-11-27: paco/epi showed as "cli" on the phone (its wrapper runs bun on ~/.paco/current/dist/cli.js).
+  assert.equal(programOf({ name: 'bun', argv: ['/Users/me/.paco/runtime/bun/bin/bun', '/Users/me/.paco/current/dist/cli.js', '--approve'] }), 'paco');
+  assert.equal(programOf({ name: 'bun', argv: ['/Users/me/.bun/bin/bun', '/Users/me/.epi/current/dist/cli.js', '--approve'] }), 'paco');
+  assert.equal(project({ address: 't17', foreground: { name: 'bun', argv: ['/Users/me/.paco/runtime/bun/bin/bun', '/Users/me/.paco/current/dist/cli.js'] } }).icon, 'paco');
+  assert.equal(project({ address: 't17', foreground: { name: 'bun', argv: ['/Users/me/.bun/bin/bun', '/Users/me/.epi/current/dist/cli.js'] } }).icon, 'paco');
   assert.equal(programOf({ name: 'python3', argv: ['python3', '-u', 'tools/agent.py', '--x'] }), 'agent');
   assert.equal(programOf({ name: 'bun', argv: ['bun', 'run', 'dev'] }), 'bun', 'a subcommand is not a script');
   assert.equal(programOf({ name: 'claude', argv: ['claude', '--dangerously-skip-permissions'] }), 'claude');
@@ -16,9 +19,9 @@ test('a script run by an interpreter is named after the script', () => {
 });
 
 test('the phone never gets argv', () => {
-  const p = project({ address: 't1', foreground: { name: 'node', argv: ['node', '/x/epi', '--key', 'secret'], cwd: '/w' } });
-  assert.equal(p.program, 'epi');
-  assert.equal(p.icon, 'epi');
+  const p = project({ address: 't1', foreground: { name: 'node', argv: ['node', '/x/paco', '--key', 'secret'], cwd: '/w' } });
+  assert.equal(p.program, 'paco');
+  assert.equal(p.icon, 'paco');
   assert.ok(!JSON.stringify(p).includes('secret'));
 });
 
@@ -26,7 +29,8 @@ test('iconOf maps Herdr agent and program names to sidebar icon keys', () => {
   assert.equal(iconOf('claude-code', 'claude'), 'claude');
   assert.equal(iconOf('antigravity', 'zsh'), 'antigravity');
   assert.equal(iconOf(null, 'agy'), 'antigravity');
-  assert.equal(iconOf('epi', 'node'), 'epi');
+  assert.equal(iconOf('paco', 'bun'), 'paco');
+  assert.equal(iconOf('epi', 'node'), 'paco');
   assert.equal(iconOf(null, 'zsh'), 'shell');
   assert.equal(iconOf(null, null), 'shell');
   assert.equal(iconOf(null, 'python3'), 'python');
@@ -39,6 +43,11 @@ test('an agent that exited leaves a shell, not its icon', () => {
   assert.equal(gone.icon, 'shell');
   const live = project({ address: 't1k', foreground: { name: 'agy', argv: ['agy'] }, status: { app: 'antigravity', state: 'idle' } });
   assert.equal(live.icon, 'antigravity');
+  // Legacy herdr-status still reports app=epi for already-running paco sessions.
+  const paco = project({ address: 't13y', foreground: { name: 'bun', argv: ['/Users/me/.paco/runtime/bun/bin/bun', '/Users/me/.paco/current/dist/cli.js'] }, status: { app: 'epi', state: 'working' } });
+  assert.equal(paco.app, 'paco');
+  assert.equal(paco.program, 'paco');
+  assert.equal(paco.icon, 'paco');
 });
 
 test('project turns done into idle once herdr.seen reaches turn', () => {

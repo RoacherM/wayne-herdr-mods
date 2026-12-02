@@ -106,53 +106,54 @@ import ico_102_omp from "../assets/icons/omp.svg";
 import ico_103_opencode from "../assets/icons/opencode.svg";
 import ico_104_openhands from "../assets/icons/openhands.svg";
 import ico_105_pacman from "../assets/icons/pacman.svg";
-import ico_106_perl from "../assets/icons/perl.svg";
-import ico_107_php from "../assets/icons/php.svg";
-import ico_108_pi from "../assets/icons/pi.svg";
-import ico_109_pig from "../assets/icons/pig.svg";
-import ico_110_pnpm from "../assets/icons/pnpm.svg";
-import ico_111_podman from "../assets/icons/podman.svg";
-import ico_112_poetry from "../assets/icons/poetry.svg";
-import ico_113_poolside from "../assets/icons/poolside.svg";
-import ico_114_prettier from "../assets/icons/prettier.svg";
-import ico_115_prime_agent from "../assets/icons/prime-agent.svg";
-import ico_116_prisma from "../assets/icons/prisma.svg";
-import ico_117_program from "../assets/icons/program.svg";
-import ico_118_psql from "../assets/icons/psql.svg";
-import ico_119_pytest from "../assets/icons/pytest.svg";
-import ico_120_python from "../assets/icons/python.svg";
-import ico_121_qoder from "../assets/icons/qoder.svg";
-import ico_122_qwen from "../assets/icons/qwen.svg";
-import ico_123_r from "../assets/icons/r.svg";
-import ico_124_redis_cli from "../assets/icons/redis-cli.svg";
-import ico_125_rg from "../assets/icons/rg.svg";
-import ico_126_ruby from "../assets/icons/ruby.svg";
-import ico_127_ruff from "../assets/icons/ruff.svg";
-import ico_128_scala from "../assets/icons/scala.svg";
-import ico_129_shell from "../assets/icons/shell.svg";
-import ico_130_sigit from "../assets/icons/sigit.svg";
-import ico_131_sqlite3 from "../assets/icons/sqlite3.svg";
-import ico_132_ssh from "../assets/icons/ssh.svg";
-import ico_133_stakpak from "../assets/icons/stakpak.svg";
-import ico_134_supabase from "../assets/icons/supabase.svg";
-import ico_135_swift from "../assets/icons/swift.svg";
-import ico_136_tauri from "../assets/icons/tauri.svg";
-import ico_137_terraform from "../assets/icons/terraform.svg";
-import ico_138_tmux from "../assets/icons/tmux.svg";
-import ico_139_trae from "../assets/icons/trae.svg";
-import ico_140_tsc from "../assets/icons/tsc.svg";
-import ico_141_turbo from "../assets/icons/turbo.svg";
-import ico_142_uv from "../assets/icons/uv.svg";
-import ico_143_vercel from "../assets/icons/vercel.svg";
-import ico_144_vibe from "../assets/icons/vibe.svg";
-import ico_145_vim from "../assets/icons/vim.svg";
-import ico_146_vite from "../assets/icons/vite.svg";
-import ico_147_vitest from "../assets/icons/vitest.svg";
-import ico_148_vtcode from "../assets/icons/vtcode.svg";
-import ico_149_webpack from "../assets/icons/webpack.svg";
-import ico_150_wrangler from "../assets/icons/wrangler.svg";
-import ico_151_yarn from "../assets/icons/yarn.svg";
-import ico_152_zig from "../assets/icons/zig.svg";
+import ico_106_paco from "../assets/icons/paco.svg";
+import ico_107_perl from "../assets/icons/perl.svg";
+import ico_108_php from "../assets/icons/php.svg";
+import ico_109_pi from "../assets/icons/pi.svg";
+import ico_110_pig from "../assets/icons/pig.svg";
+import ico_111_pnpm from "../assets/icons/pnpm.svg";
+import ico_112_podman from "../assets/icons/podman.svg";
+import ico_113_poetry from "../assets/icons/poetry.svg";
+import ico_114_poolside from "../assets/icons/poolside.svg";
+import ico_115_prettier from "../assets/icons/prettier.svg";
+import ico_116_prime_agent from "../assets/icons/prime-agent.svg";
+import ico_117_prisma from "../assets/icons/prisma.svg";
+import ico_118_program from "../assets/icons/program.svg";
+import ico_119_psql from "../assets/icons/psql.svg";
+import ico_120_pytest from "../assets/icons/pytest.svg";
+import ico_121_python from "../assets/icons/python.svg";
+import ico_122_qoder from "../assets/icons/qoder.svg";
+import ico_123_qwen from "../assets/icons/qwen.svg";
+import ico_124_r from "../assets/icons/r.svg";
+import ico_125_redis_cli from "../assets/icons/redis-cli.svg";
+import ico_126_rg from "../assets/icons/rg.svg";
+import ico_127_ruby from "../assets/icons/ruby.svg";
+import ico_128_ruff from "../assets/icons/ruff.svg";
+import ico_129_scala from "../assets/icons/scala.svg";
+import ico_130_shell from "../assets/icons/shell.svg";
+import ico_131_sigit from "../assets/icons/sigit.svg";
+import ico_132_sqlite3 from "../assets/icons/sqlite3.svg";
+import ico_133_ssh from "../assets/icons/ssh.svg";
+import ico_134_stakpak from "../assets/icons/stakpak.svg";
+import ico_135_supabase from "../assets/icons/supabase.svg";
+import ico_136_swift from "../assets/icons/swift.svg";
+import ico_137_tauri from "../assets/icons/tauri.svg";
+import ico_138_terraform from "../assets/icons/terraform.svg";
+import ico_139_tmux from "../assets/icons/tmux.svg";
+import ico_140_trae from "../assets/icons/trae.svg";
+import ico_141_tsc from "../assets/icons/tsc.svg";
+import ico_142_turbo from "../assets/icons/turbo.svg";
+import ico_143_uv from "../assets/icons/uv.svg";
+import ico_144_vercel from "../assets/icons/vercel.svg";
+import ico_145_vibe from "../assets/icons/vibe.svg";
+import ico_146_vim from "../assets/icons/vim.svg";
+import ico_147_vite from "../assets/icons/vite.svg";
+import ico_148_vitest from "../assets/icons/vitest.svg";
+import ico_149_vtcode from "../assets/icons/vtcode.svg";
+import ico_150_webpack from "../assets/icons/webpack.svg";
+import ico_151_wrangler from "../assets/icons/wrangler.svg";
+import ico_152_yarn from "../assets/icons/yarn.svg";
+import ico_153_zig from "../assets/icons/zig.svg";
 
 export const PROG_ICONS: Record<string, { src: ImageAsset; tint: boolean }> = {
   "agent": { src: ico_0_agent, tint: true },
@@ -261,51 +262,52 @@ export const PROG_ICONS: Record<string, { src: ImageAsset; tint: boolean }> = {
   "opencode": { src: ico_103_opencode, tint: true },
   "openhands": { src: ico_104_openhands, tint: false },
   "pacman": { src: ico_105_pacman, tint: true },
-  "perl": { src: ico_106_perl, tint: true },
-  "php": { src: ico_107_php, tint: true },
-  "pi": { src: ico_108_pi, tint: true },
-  "pig": { src: ico_109_pig, tint: false },
-  "pnpm": { src: ico_110_pnpm, tint: true },
-  "podman": { src: ico_111_podman, tint: true },
-  "poetry": { src: ico_112_poetry, tint: true },
-  "poolside": { src: ico_113_poolside, tint: false },
-  "prettier": { src: ico_114_prettier, tint: true },
-  "prime-agent": { src: ico_115_prime_agent, tint: true },
-  "prisma": { src: ico_116_prisma, tint: true },
-  "program": { src: ico_117_program, tint: true },
-  "psql": { src: ico_118_psql, tint: true },
-  "pytest": { src: ico_119_pytest, tint: true },
-  "python": { src: ico_120_python, tint: true },
-  "qoder": { src: ico_121_qoder, tint: true },
-  "qwen": { src: ico_122_qwen, tint: false },
-  "r": { src: ico_123_r, tint: true },
-  "redis-cli": { src: ico_124_redis_cli, tint: true },
-  "rg": { src: ico_125_rg, tint: true },
-  "ruby": { src: ico_126_ruby, tint: true },
-  "ruff": { src: ico_127_ruff, tint: true },
-  "scala": { src: ico_128_scala, tint: true },
-  "shell": { src: ico_129_shell, tint: true },
-  "sigit": { src: ico_130_sigit, tint: true },
-  "sqlite3": { src: ico_131_sqlite3, tint: true },
-  "ssh": { src: ico_132_ssh, tint: true },
-  "stakpak": { src: ico_133_stakpak, tint: true },
-  "supabase": { src: ico_134_supabase, tint: true },
-  "swift": { src: ico_135_swift, tint: true },
-  "tauri": { src: ico_136_tauri, tint: true },
-  "terraform": { src: ico_137_terraform, tint: true },
-  "tmux": { src: ico_138_tmux, tint: true },
-  "trae": { src: ico_139_trae, tint: false },
-  "tsc": { src: ico_140_tsc, tint: true },
-  "turbo": { src: ico_141_turbo, tint: true },
-  "uv": { src: ico_142_uv, tint: true },
-  "vercel": { src: ico_143_vercel, tint: true },
-  "vibe": { src: ico_144_vibe, tint: false },
-  "vim": { src: ico_145_vim, tint: true },
-  "vite": { src: ico_146_vite, tint: true },
-  "vitest": { src: ico_147_vitest, tint: true },
-  "vtcode": { src: ico_148_vtcode, tint: true },
-  "webpack": { src: ico_149_webpack, tint: true },
-  "wrangler": { src: ico_150_wrangler, tint: true },
-  "yarn": { src: ico_151_yarn, tint: true },
-  "zig": { src: ico_152_zig, tint: true },
+  "paco": { src: ico_106_paco, tint: false },
+  "perl": { src: ico_107_perl, tint: true },
+  "php": { src: ico_108_php, tint: true },
+  "pi": { src: ico_109_pi, tint: true },
+  "pig": { src: ico_110_pig, tint: false },
+  "pnpm": { src: ico_111_pnpm, tint: true },
+  "podman": { src: ico_112_podman, tint: true },
+  "poetry": { src: ico_113_poetry, tint: true },
+  "poolside": { src: ico_114_poolside, tint: false },
+  "prettier": { src: ico_115_prettier, tint: true },
+  "prime-agent": { src: ico_116_prime_agent, tint: true },
+  "prisma": { src: ico_117_prisma, tint: true },
+  "program": { src: ico_118_program, tint: true },
+  "psql": { src: ico_119_psql, tint: true },
+  "pytest": { src: ico_120_pytest, tint: true },
+  "python": { src: ico_121_python, tint: true },
+  "qoder": { src: ico_122_qoder, tint: true },
+  "qwen": { src: ico_123_qwen, tint: false },
+  "r": { src: ico_124_r, tint: true },
+  "redis-cli": { src: ico_125_redis_cli, tint: true },
+  "rg": { src: ico_126_rg, tint: true },
+  "ruby": { src: ico_127_ruby, tint: true },
+  "ruff": { src: ico_128_ruff, tint: true },
+  "scala": { src: ico_129_scala, tint: true },
+  "shell": { src: ico_130_shell, tint: true },
+  "sigit": { src: ico_131_sigit, tint: true },
+  "sqlite3": { src: ico_132_sqlite3, tint: true },
+  "ssh": { src: ico_133_ssh, tint: true },
+  "stakpak": { src: ico_134_stakpak, tint: true },
+  "supabase": { src: ico_135_supabase, tint: true },
+  "swift": { src: ico_136_swift, tint: true },
+  "tauri": { src: ico_137_tauri, tint: true },
+  "terraform": { src: ico_138_terraform, tint: true },
+  "tmux": { src: ico_139_tmux, tint: true },
+  "trae": { src: ico_140_trae, tint: false },
+  "tsc": { src: ico_141_tsc, tint: true },
+  "turbo": { src: ico_142_turbo, tint: true },
+  "uv": { src: ico_143_uv, tint: true },
+  "vercel": { src: ico_144_vercel, tint: true },
+  "vibe": { src: ico_145_vibe, tint: false },
+  "vim": { src: ico_146_vim, tint: true },
+  "vite": { src: ico_147_vite, tint: true },
+  "vitest": { src: ico_148_vitest, tint: true },
+  "vtcode": { src: ico_149_vtcode, tint: true },
+  "webpack": { src: ico_150_webpack, tint: true },
+  "wrangler": { src: ico_151_wrangler, tint: true },
+  "yarn": { src: ico_152_yarn, tint: true },
+  "zig": { src: ico_153_zig, tint: true },
 };

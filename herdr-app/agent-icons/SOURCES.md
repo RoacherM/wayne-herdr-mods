@@ -13,7 +13,7 @@ Icons for coding agents Herdr.app has none of (DESIGN.md「agent 图标的映射
 | `crow` | crow-cli | ACP registry | yes |
 | `deepagents` | DeepAgents | ACP registry | yes |
 | `dirac` | Dirac | ACP registry | yes |
-| `epi` | Epi | ios/build-term.mjs (the app's own) | no (colour) |
+| `paco` | Paco (also overrides `epi`) | RoacherM/epi `docs/assets/paco-logo-dark.svg` (2026-12-01) | no (colour) |
 | `fast-agent` | fast-agent | ACP registry | yes |
 | `glm` | GLM | LobeHub | no (colour) |
 | `harn` | Harn | ACP registry | yes |

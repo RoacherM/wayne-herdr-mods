@@ -7,8 +7,9 @@ import { AGENTS, agentKey, isAgent, programOf } from '../shared/agents.js';
 const fg = (name, ...argv) => ({ name, argv });
 
 test('a script an interpreter runs from an entry point is named after where it lives, not "cli"', () => {
-  // epi: a shell wrapper that execs bun on ~/.epi/current/dist/cli.js (seen as "cli" before).
-  assert.equal(programOf(fg('bun', '/Users/me/.bun/bin/bun', '/Users/me/.epi/current/dist/cli.js', '--approve')), 'epi');
+  // paco (formerly epi): a shell wrapper that execs bun on ~/.paco/current/dist/cli.js (seen as "cli" before).
+  assert.equal(programOf(fg('bun', '/Users/me/.paco/runtime/bun/bin/bun', '/Users/me/.paco/current/dist/cli.js', '--approve')), 'paco');
+  assert.equal(programOf(fg('bun', '/Users/me/.bun/bin/bun', '/Users/me/.epi/current/dist/cli.js', '--approve')), 'paco');
   assert.equal(programOf(fg('node', 'node', '/usr/lib/node_modules/@anthropic-ai/claude-code/cli.js')), 'claude');
   assert.equal(programOf(fg('node', 'node', '/opt/homebrew/lib/node_modules/@google/gemini-cli/dist/index.js')), 'gemini');
   assert.equal(programOf(fg('node', 'node', '/opt/homebrew/lib/node_modules/@qwen-code/qwen-code/cli.js')), 'qwen');
@@ -17,7 +18,8 @@ test('a script an interpreter runs from an entry point is named after where it l
 
 test('a script named after its program keeps that name', () => {
   assert.equal(programOf(fg('node', 'node', '/opt/homebrew/lib/node_modules/@openai/codex/bin/codex.js')), 'codex');
-  assert.equal(programOf(fg('node', 'node', '/opt/homebrew/bin/epi')), 'epi');
+  assert.equal(programOf(fg('node', 'node', '/opt/homebrew/bin/paco')), 'paco');
+  assert.equal(programOf(fg('node', 'node', '/opt/homebrew/bin/epi')), 'paco');
   assert.equal(programOf(fg('python3', 'python3', '-u', 'tools/agent.py', '--x')), 'agent');
   assert.equal(programOf(fg('python3.12', '/Users/me/.local/share/uv/tools/aider-chat/bin/python', '/Users/me/.local/bin/aider')), 'aider');
   assert.equal(programOf(fg('node', 'node', '/repo/node_modules/vite/bin/vite.js')), 'vite');
@@ -43,10 +45,10 @@ test('a binary is named as it was called, as it is named without its platform, o
 test('what agents report and their commands name the same key', () => {
   for (const [raw, key] of [['claude-code', 'claude'], ['qwen-code', 'qwen'], ['gemini-cli', 'gemini'], ['cursor-agent', 'cursor'],
     ['github-copilot', 'copilot'], ['grok-build', 'grok'], ['factory-droid', 'droid'], ['kimi-code', 'kimi'], ['agy', 'antigravity'],
-    ['qodercli', 'qoder'], ['Claude-Code', 'claude']]) assert.equal(agentKey(raw), key, raw);
+    ['qodercli', 'qoder'], ['Claude-Code', 'claude'], ['paco', 'paco'], ['epi', 'paco']]) assert.equal(agentKey(raw), key, raw);
   assert.equal(agentKey('node'), null);
   assert.equal(agentKey(''), null);
-  assert.equal(isAgent('epi'), true);
+  assert.equal(isAgent('paco'), true);
   assert.equal(isAgent('vim'), false);
 });
 

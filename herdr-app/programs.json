@@ -113,10 +113,19 @@
       ]
     },
     "epi": {
-      "name": "Epi",
-      "icon": "agent-icons/epi.svg",
+      "name": "Paco",
+      "icon": "agent-icons/paco.svg",
       "tint": false,
       "match": [
+        "epi"
+      ]
+    },
+    "paco": {
+      "name": "Paco",
+      "icon": "agent-icons/paco.svg",
+      "tint": false,
+      "match": [
+        "paco",
         "epi"
       ]
     },

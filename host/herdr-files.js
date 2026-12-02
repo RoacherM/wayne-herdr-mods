@@ -17,6 +17,7 @@ export const STALE_HERDR_FILES = Object.freeze([
   'layouts/main-preview.json',
   'layouts/main-preview.svg',
   'mods/wayne-phones/phone.svg',
+  'agent-icons/epi.svg',
 ]);
 const MOD_EXTERNALS = [
   'gpui-kit',

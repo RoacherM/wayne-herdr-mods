@@ -1,7 +1,7 @@
 /**
  * Coding agents by what they run as (DESIGN.md「agent 图标的映射」): one table, so a terminal's icon and
  * name follow the agent however it was started — a native binary (`claude`, named after its version
- * on disk), a script an interpreter runs (`bun ~/.epi/current/dist/cli.js`, `node …/@openai/codex/bin/
+ * on disk), a script an interpreter runs (`bun ~/.paco/current/dist/cli.js`, `node …/@openai/codex/bin/
  * codex.js`), a binary named for its platform (`grok-macos-aarch64`), or a name it reports itself
  * (`claude-code`). Pure: the host (host/terminals.js) and the phones use it.
  *
@@ -30,7 +30,7 @@ export const AGENTS = [
   { key: 'grok', name: 'Grok', cmds: ['grok'], pkgs: ['@xai-official/grok', '@vibe-kit/grok-cli'], dirs: ['.grok'], apps: ['grok-build'] },
   { key: 'pi', name: 'Pi', cmds: ['pi'], pkgs: ['@mariozechner/pi-coding-agent'] },
   { key: 'omp', name: 'oh-my-pi', cmds: ['omp'], dirs: ['.omp'] },
-  { key: 'epi', name: 'Epi', cmds: ['epi'], dirs: ['.epi'] },
+  { key: 'paco', name: 'Paco', cmds: ['paco', 'epi'], dirs: ['.paco', '.epi'] },
   { key: 'qoder', name: 'Qoder', cmds: ['qodercli', 'qoder'], pkgs: ['@qoder-ai/qodercli'] },
   { key: 'hermes', name: 'Hermes', cmds: ['hermes'] },
   { key: 'dim', name: 'Dim', cmds: ['dim', 'dimcode'], pkgs: ['dimcode'] },

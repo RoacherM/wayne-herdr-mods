@@ -212,7 +212,7 @@ const ALIASES = {
   flyctl: 'fly', 'nix-shell': 'nix', 'nixos-rebuild': 'nix', 'apt-get': 'apt', dpkg: 'apt',
   'rpm-ostree': 'dnf', yay: 'pacman', paru: 'pacman',
 };
-const NO_TINT = new Set(['claude', 'antigravity', 'epi', 'codex', 'pig', 'amp', 'kimi', 'kiro', 'crush']);
+const NO_TINT = new Set(['claude', 'antigravity', 'paco', 'epi', 'codex', 'pig', 'amp', 'kimi', 'kiro', 'crush']);
 
 export { programOf };
 
@@ -298,7 +298,9 @@ export function project(t, herdr = NO_HERDR) {
   const status = t.status ?? null;
   const program = programOf(t.foreground);
   // An agent's last report outlives it: with a shell back in front, the agent has exited.
-  const app = SHELLS.has(program) ? null : status?.app || null;
+  const rawApp = SHELLS.has(program) ? null : status?.app || null;
+  // Paco was renamed from epi; normalize legacy OSC 7501 `app=epi` reports so live sessions show `paco`.
+  const app = rawApp && rawApp.toLowerCase() === 'epi' ? 'paco' : rawApp;
   return {
     address: t.address,
     name: t.name ?? null,
