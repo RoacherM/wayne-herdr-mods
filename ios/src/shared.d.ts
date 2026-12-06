@@ -77,3 +77,16 @@ declare module "*/shared/agents.js" {
   export const isAgent: (key: string) => boolean;
   export const agentName: (key: string) => string | null;
 }
+declare module "*/shared/usage-words.js" {
+  type Shown = { kind: string; scope?: string | null; seconds: number; resetsAt: number | null; spent: boolean; forecast: { runsOut: boolean; inMs: number | null } | null };
+  export const windowName: (w: { kind: string; scope?: string | null; seconds: number }) => string;
+  export const span: (ms: number) => string;
+  export const state: (w: { spent: boolean; forecast: { runsOut: boolean } | null }) => "ok" | "hot" | "spent";
+  export const note: (w: Shown, now: number) => string;
+  export const ago: (seconds: number | null) => string;
+}
+declare module "*/shared/usage-windows.js" {
+  type Window = { used: number; seconds: number; reportsLength: boolean; resetsAt: number | null; exhausted: boolean };
+  export const current: <R extends { observedAt: number; windows: W[] }, W extends { resetsAt: number | null }>(reading: R, now: number) => R | null;
+  export const present: <W extends Window>(w: W, now: number) => W & { percent: number; spent: boolean; elapsed: number | null; forecast: { runsOut: boolean; inMs: number | null } | null };
+}

@@ -8,8 +8,8 @@ import { factory, windowsFrom as factoryWindows } from '../host/usage/factory.js
 import { grok, pickKey, poolWindow } from '../host/usage/grok.js';
 import { openCodeGo, windowsFrom as openCodeWindows } from '../host/usage/opencode-go.js';
 import { REFRESH_MS, refresh, report } from '../host/usage/report.js';
-import { approximate, current, elapsedFraction, figure, forecast, headline, isSpent, kindOf, MAX_AGE_MS } from '../host/usage/windows.js';
-import { ago, note, span, state, windowName } from '../host/usage/words.js';
+import { approximate, current, elapsedFraction, figure, forecast, headline, isSpent, kindOf, MAX_AGE_MS } from '../shared/usage-windows.js';
+import { ago, note, span, state, windowName } from '../shared/usage-words.js';
 
 const NOW = Date.parse('2026-12-06T10:00:00Z');
 const H = 3_600_000;
@@ -149,9 +149,12 @@ test('claude: limits[] become windows; warning is not exhausted, a lock or a har
   const odd = claudeWindows({ limits: [{ kind: 'seven_day_new', group: 'weekly', percent: 1 }, { kind: 'weekly_new', percent: 2 }] });
   assert.deepEqual(odd.map((w) => [w.kind, w.used]), [['weekly', 0.01], ['weekly', 0.02]]);
   const [locked] = claudeWindows({ limits: [{ ...CLAUDE_USAGE.limits[0], locked_reason: 'rate_limited' }] });
-  const [hard] = claudeWindows({ limits: [{ ...CLAUDE_USAGE.limits[0], severity: 'critical' }] });
   assert.equal(locked.exhausted, true);
-  assert.equal(hard.exhausted, true);
+});
+
+test('claude: severity is how close the limit is, not whether it is gone (live 2026-12-06: critical at 89.4%, no lock)', () => {
+  const [critical] = claudeWindows({ limits: [{ kind: 'weekly_scoped', group: 'weekly', percent: 89, percent_precise: 89.4, severity: 'critical', locked_reason: null, resets_at: '2026-12-09T12:59:59Z', scope: { model: { display_name: 'Fable' } } }] });
+  assert.equal(critical.exhausted, false);
 });
 
 test('claude: without limits[], the five_hour / seven_day pair', () => {
@@ -519,4 +522,16 @@ test('words: window names, spans and the line beside the figure', () => {
 
 test('words: how long ago a reading was taken', () => {
   assert.deepEqual([null, 0, 59, 60, 3599, 3600, 7300].map(ago), ['', 'just now', 'just now', '1m ago', '59m ago', '1h ago', '2h ago']);
+});
+
+test('report leaves out a window that has not started (nothing used, no clock)', () => {
+  const cache = { accounts: { a: { plan: null, credit: null, observedAt: NOW, askedAt: NOW, error: null, windows: [
+    win({ id: 'idle', used: 0, resetsAt: null }), win({ id: 'fresh', used: 0 }), win({ id: 'used', used: 0.1, resetsAt: null }),
+  ] } } };
+  assert.deepEqual(report(cache, NOW, [provider('a')]).accounts[0].windows.map((w) => w.id), ['fresh', 'used']);
+});
+
+test('report keeps a 0% window with no clock when the provider says it is locked', () => {
+  const cache = { accounts: { a: { plan: null, credit: null, observedAt: NOW, askedAt: NOW, error: null, windows: [win({ id: 'locked', used: 0, resetsAt: null, exhausted: true })] } } };
+  assert.deepEqual(report(cache, NOW, [provider('a')]).accounts[0].windows.map((w) => w.id), ['locked']);
 });

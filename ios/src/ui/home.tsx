@@ -19,6 +19,32 @@ export const EDGE = 16;
 /** A group's corner and its inner padding; a pressed row inside it rounds by the difference (concentric). */
 const GROUP_RADIUS = 24;
 const GROUP_PAD = 6;
+/**
+ * From a group title's trailing edge to where its rows' text ends: a figure in the title (a plan) then lines up
+ * with the figures in the rows (the title row ends 4 pt short of the card, the rows GROUP_PAD + 12 inside it).
+ */
+export const HEADER_TO_ROW_END = 4 + GROUP_PAD + 12;
+/** A row's corner inside a group (concentric with the group's). */
+export const GROUP_ROW_RADIUS = GROUP_RADIUS - GROUP_PAD - 4;
+
+/** The hairline above every row but a group's first, from `start` (where the row's text starts) to the row's end. */
+export function RowLine(props: { show: boolean; start?: number }) {
+  return (
+    <If when={props.show}>
+      <View
+        style={{
+          pointerEvents: "none",
+          position: "absolute",
+          top: 0,
+          left: props.start ?? 12,
+          right: 12,
+          height: 0.5,
+          backgroundColor: colors.line,
+        }}
+      />
+    </If>
+  );
+}
 
 /** A small round mark in one colour: the state a word would say, where a row has no room for the word. */
 function Dot(props: { color: string; size?: number; label?: string }) {
@@ -31,11 +57,15 @@ function Dot(props: { color: string; size?: number; label?: string }) {
   );
 }
 
-/** A workspace: its name (and what acts on it, at the trailing edge) over its sessions in one inset group. */
-export function WorkspaceGroup(props: { title: string; action?: JSX.Element; children?: JSX.Element }) {
+/**
+ * A workspace (or a provider, on the Usage tab): its name, after its icon when it has one, and what acts on
+ * it at the trailing edge, over its rows in one inset group.
+ */
+export function WorkspaceGroup(props: { title: string; leading?: JSX.Element; action?: JSX.Element; children?: JSX.Element }) {
   return (
     <View style={{ paddingTop: 20 }}>
-      <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", paddingStart: EDGE + 20, paddingEnd: EDGE - 4, paddingBottom: 2 }}>
+      <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", gap: 8, paddingStart: EDGE + 20, paddingEnd: EDGE - 4, paddingBottom: 2 }}>
+        {props.leading}
         <Text
           role="header"
           style={{
@@ -108,24 +138,12 @@ export function SessionRow(props: {
         gap: 12,
         paddingVertical: 9,
         paddingHorizontal: 12,
-        borderRadius: GROUP_RADIUS - GROUP_PAD - 4,
+        borderRadius: GROUP_ROW_RADIUS,
         borderCurve: "continuous",
       }}
       activeStyle={{ backgroundColor: colors.muted }}
     >
-      <If when={!props.first}>
-        <View
-          style={{
-            pointerEvents: "none",
-            position: "absolute",
-            top: 0,
-            left: 46,
-            right: 12,
-            height: 0.5,
-            backgroundColor: colors.line,
-          }}
-        />
-      </If>
+      <RowLine show={!props.first} start={46} />
       <View style={{ width: 22, height: 22, alignItems: "center", justifyContent: "center" }}>
         <ProgIcon t={props.term} size={22} tone="muted" />
       </View>

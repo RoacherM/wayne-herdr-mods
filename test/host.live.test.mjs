@@ -47,7 +47,10 @@ test('pair, list, stream, type, send, keys — through the relay', { timeout: 12
   // The voice key lives in memory here: a test never writes the user's keychain.
   const keys = { value: null, read: async () => keys.value, save: async (k) => { keys.value = k; }, remove: async () => { keys.value = null; } };
   const hostLogs = [];
-  const svc = await startService({ relayUrl: RELAY, dataDir, coreOptions: { session: SESSION }, log: (m) => hostLogs.push(m), voiceKeys: keys });
+  // Usage figures from a stand-in: a test never asks Anthropic, OpenAI or the keychain.
+  const usageReport = (fresh) => ({ generatedAt: 1, accounts: [{ id: 'codex', label: 'Codex', plan: 'Pro', fresh, windows: [] }] });
+  const usage = { cached: async () => usageReport(false), read: async () => usageReport(true) };
+  const svc = await startService({ relayUrl: RELAY, dataDir, coreOptions: { session: SESSION }, log: (m) => hostLogs.push(m), voiceKeys: keys, usage });
   t.after(() => svc.stop());
   await until('relay online + core online', async () => { const v = await controlCall(dataDir, 'status'); return v.relay === 'online' && v.core === 'online'; }, 20_000);
 
@@ -216,6 +219,10 @@ test('pair, list, stream, type, send, keys — through the relay', { timeout: 12
   await rpc('term.close', { s: o2.s });
   await mac.call('terminal.kill', { terminal: made.address }).catch(() => {});
   await assert.rejects(rpc('term.new', { space: 'nope' }), /没有这个工作区/);
+
+  // --- coding-plan usage for the Usage tab (DESIGN.md「手机上的用量（2026-12-06）」): the cached figures, then fresh ones
+  assert.deepEqual(await rpc('usage.cached'), usageReport(false));
+  assert.deepEqual(await rpc('usage.read'), usageReport(true));
 
   // --- methods outside the whitelist never reach herdr-core (including retired files.panel)
   await assert.rejects(rpc('machine.exec', { argv: ['id'] }), /未知方法/);

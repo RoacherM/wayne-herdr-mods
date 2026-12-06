@@ -45,6 +45,7 @@ iPhone 上的 Herdr App（网页版已停，2026-11-09）──wss /v1/client/<i
 | 手机上的操作 | herdr-core 接口 | probe 验证 |
 |---|---|---|
 | 看所有终端：在哪个 space/tab、跑什么、agent 状态 | `terminal.list` + `events.subscribe`（快照 + 每次变化一条事件） | ✓ |
+| 看各家编码套餐的用量（Usage 标签） | 不经 herdr-core：宿主自己的 `usage.cached` / `usage.read`（只读，见「手机上的用量」） | ✓ |
 | 按 Herdr.app 的布局分组显示 | `doc.get herdr-app`（只读） | ✓ |
 | 打开一个终端看实时画面 | `terminal.attach`，首屏是当前画面，之后是原始输出 | ✓ |
 | 直接打字（含方向键、Esc、Ctrl-C） | attach 流上发 DATA | ✓ |
@@ -185,10 +186,11 @@ Herdr.app 0.1.18 原生 `main` 布局已经自带 `files` 文件树与 `changes`
 | 位置 | 是什么 |
 |---|---|
 | `host/usage/<provider>.js` | 每家一个：`{ id, label, read(io) }`。`read` 返回 `{ plan, credit, windows }`；没装或没登录返回 `null`（不显示这一家）；出错抛 `UsageError`（`host/usage/answer.js`） |
-| `host/usage/windows.js` | 纯算法（下面「算法」） |
+| `shared/usage-windows.js` | 纯算法（下面「算法」）；手机也用，见「手机上的用量」 |
 | `host/usage/report.js` | 一轮刷新（`refresh`）和输出（`report`），缓存规则 |
 | `host/usage/io.js` | 真实的机器：HTTP、文件、跑程序、钥匙串、缓存文件 `~/.config/wayne-herdr-mods/usage.json`（0600，整文件写完再 rename） |
-| `host/usage/words.js` | 一个窗口怎么读：名字、「Resets in 2h」「Runs out in about 45 min」。CLI 和 mod 共用（esbuild 把它打进 mod） |
+| `shared/usage-words.js` | 一个窗口怎么读：名字、「Resets in 2h」「Runs out in about 45 min」。CLI、mod（esbuild 打进去）和手机共用 |
+| `host/usage/store.js` | 缓存文件 + 同一时间只跑一轮刷新；CLI 和手机的 `usage.cached` / `usage.read` 都走它 |
 | `herdr-app/mods/wayne-usage/` | Herdr.app 的「Usage」弹窗，跑 `wayne-herdr-mods usage --json` |
 
 **命令**：`wayne-herdr-mods usage`（人看）、`--json`（mod 和脚本）、`--cached`（不联网，只读缓存）、`usage key <factory|opencode-go> [rm]`（存/删 API Key，钥匙串 `wayne-herdr-mods.usage`，账户名是 provider）。
@@ -197,7 +199,7 @@ Herdr.app 0.1.18 原生 `main` 布局已经自带 `files` 文件树与 `changes`
 
 | provider | 凭证 | 请求 | 窗口 |
 |---|---|---|---|
-| Claude Code（已测，Max 5x） | 钥匙串 `Claude Code-credentials` 的 `claudeAiOauth`，没有再读 `~/.claude/.credentials.json`；`expiresAt` 过了算登录过期 | `GET api.anthropic.com/api/oauth/usage`，`anthropic-beta: oauth-2025-04-20`，`User-Agent: claude-cli (external, cli)` | `limits[]`：`session` → 5 小时，`weekly_all` / `weekly_scoped`（`group: weekly`）→ 7 天，`scope.model.display_name` 是范围（如 Fable）；用 `percent_precise`。`severity` 是 normal / warning 不算用完，有 `locked_reason` 或别的 severity 算。没有 `limits` 时读 `five_hour` / `seven_day`。套餐从凭证里的 `rateLimitTier`（`default_claude_max_5x` → Max 5x），不多发一个请求 |
+| Claude Code（已测，Max 5x） | 钥匙串 `Claude Code-credentials` 的 `claudeAiOauth`，没有再读 `~/.claude/.credentials.json`；`expiresAt` 过了算登录过期 | `GET api.anthropic.com/api/oauth/usage`，`anthropic-beta: oauth-2025-04-20`，`User-Agent: claude-cli (external, cli)` | `limits[]`：`session` → 5 小时，`weekly_all` / `weekly_scoped`（`group: weekly`）→ 7 天，`scope.model.display_name` 是范围（如 Fable）；用 `percent_precise`。只有 `locked_reason` 算用完（到 100% 也算）；`severity`（normal → warning → critical）只说离上限多近，不算用完：2026-12-06 实测 89.4% 时是 critical、没有锁，照 Pulse 把 critical 当用完会显示「Used up」，是错的。没有 `limits` 时读 `five_hour` / `seven_day`。套餐从凭证里的 `rateLimitTier`（`default_claude_max_5x` → Max 5x），不多发一个请求 |
 | Codex（已测，`prolite` = Pro 5x） | `~/.codex/auth.json` 的 `tokens.access_token`、`account_id`；只有 API Key 没有 ChatGPT 登录算没装 | `GET chatgpt.com/backend-api/wham/usage`，`ChatGPT-Account-Id` | `rate_limit.primary_window` / `secondary_window`（`used_percent`、`limit_window_seconds`、`reset_at` 秒），种类按长度定不按槽位（Pro 的 primary 是周窗口）；`additional_rate_limits[]` 按模型。整组用完（`limit_reached`、`allowed: false`、`rate_limit_reached_type`、`spend_control.reached`）只标最满的那个窗口 |
 | Grok（已测，SuperGrok） | `~/.grok/auth.json`，取没过期里过期最晚的 `key` | `GET cli-chat-proxy.grok.com/v1/billing?format=credits`，**必须带 `x-xai-token-auth: xai-grok-cli`**（不带是 401 `no auth context`，实测）；套餐另问 `/v1/settings` 的 `subscription_tier_display`（4 秒，可无） | `config.currentPeriod` 的起止和 `creditUsagePercent`；周期内没给百分比是 0（proto3 省掉了零） |
 | Antigravity（已测，agy 1.5.25） | agy 自己的登录 | 跑 `agy -p /usage --output-format json --log-file /dev/null`，约 7 秒，`num_turns: 0`（不调模型）；PATH 最前面放一个什么都不做的 `open`（`~/.config/wayne-herdr-mods/usage-bin/open`），没登录的 agy 不会从后台弹浏览器 | `command.data.groups[].buckets[]`：`remaining_fraction` → 用了 `1 − remaining`；组名去掉 Models 当范围。**没用过的桶 `reset_time` 是 1970-01-01**：当作「还没开始计时」（没有重置时间），不当作「早就重置了」，不然 Pulse 的「重置已过就丢掉」会把它丢了 |
@@ -206,7 +208,7 @@ Herdr.app 0.1.18 原生 `main` 布局已经自带 `files` 文件树与 `changes`
 
 不做的：Claude 和 Codex 的 token 不刷新（刷新会换掉 Claude Code / Codex 手里那份，它们自己会刷新；过期了提示「Run claude once to renew it」）。不读 `~/.gemini` 的 OAuth token（Pulse 文档：用它违反 Antigravity 条款）。不读 Pulse 的 `keys.dat` 和缓存。Pulse 的本地日志账本（按 15 分钟、按模型算 token 和钱，价格来自 models.dev）、「别处用的」、套餐折合美元，这一版都没做。
 
-**算法**（`host/usage/windows.js`，都只看一次读数）
+**算法**（`shared/usage-windows.js`，都只看一次读数）
 
 - 百分比 `figure`：四舍五入，但用了一点不显示 0%，没用完不显示 100%（1…99）；NaN 当 0。
 - 时钟 `elapsedFraction = clamp(1 − (resetsAt − now) / 窗口长度)`：要有重置时间，并且长度是对方报的（`reportsLength`），否则不画。
@@ -227,6 +229,47 @@ Herdr.app 0.1.18 原生 `main` 布局已经自带 `files` 文件树与 `changes`
 **界面**（`herdr-app/mods/wayne-usage/`）：命令面板里的「Usage: Coding Plan Limits」，460 宽的弹窗，和「手机」一样不改布局。每家一块：名字、套餐、多久前读的；每个窗口两行：名字和一句话（Resets in … / Runs out in … / Used up），下面是条和百分比。**条上的竖线是时钟**（窗口过了多少）：填充超过竖线就是比匀速用得快。颜色：正常灰，会在重置前用完是黄（`ansi3`），用完是 `blocked` 色。打开时先显示缓存（`--cached`，不等网络），再刷新，之后开着每分钟一次；关掉就停。
 
 测试：`test/usage.test.mjs`（假 io，不联网、不碰钥匙串；样本是 2026-12-06 的真实回答删减而来）、`test/usage-io.test.mjs`（真实的临时目录、子进程和本机 HTTP 服务；HTTP 不跟随重定向，token 不会被带到别的主机）。实测：`wayne-herdr-mods usage` 在这台 Mac 上 Claude Code、Codex、Antigravity、Grok 都读到了，和 Pulse 同时刻的数一致（Claude 5 小时 53%、周 74%、Fable 88%；Codex 周 70%；Grok 周 20%）。
+
+## 手机上的用量（2026-12-06）
+
+用户：Mac 上有 Pulse 看用量，要的是在 iPhone 上看；选了第三个标签页，「remember elegant!」。
+
+**数据**：手机不自己去问各家（登录和 Key 都在 Mac 上）。Mac 的后台服务多两个只读方法（`host/phones.js` 白名单），都走 `host/usage/store.js`（CLI 也用它）：
+- `usage.cached`：缓存里的数，马上回（不问任何一家）。
+- `usage.read`：先问到期的几家再回，和 `wayne-herdr-mods usage` 一样每家最多一分钟问一次；同时来的几个请求共用一轮（两台手机加一次下拉不会跑三次 `agy`）。最慢的是 agy（约 7 秒），手机等 45 秒。
+- 回的是 `report()`：数字、套餐名、出错的话。不发 token、Key、文件内容。
+- 新旧混用：旧手机不会调这两个方法；新手机 + 旧 Mac，Mac 回「未知方法 usage.cached」，标签页显示「Update wayne-herdr-mods on this Mac」，不再接着问 `usage.read`。测试：`test/host.live.test.mjs`（经临时中继真握手调两个方法，用量是假的，不问任何一家）。
+
+**共用的字**：算法和说法从 `host/usage/` 挪到 `shared/usage-windows.js`、`shared/usage-words.js`（手机从 `shared/` 直接引，和 `e2e.js` 一样）：Mac 算数，手机只照 Mac 的说法写字，三处（CLI、Herdr 弹窗、手机）说的一样。`report()` 不再列「没开始的窗口」（用了 0、也没有重置时间：Antigravity 没碰过的 Claude and GPT 两个桶），它只说「全都还在」；对方说锁了的照样列。
+
+**界面**（`ios/src/screens/UsageScreen.tsx`、`ios/src/ui/usage.tsx`、纯逻辑 `ios/src/usage.ts`）：
+- 系统标签栏三个标签：Sessions、**Usage**（SF Symbol `gauge.with.needle`）、Settings。大标题「Usage」，右上角不放东西。
+- 看的是选中的那台 Mac 的数（用它的登录）；配了不止一台时，列表最后一行小字「From <Mac 名>」。
+- 每家一个分组，和 Sessions 的工作区同一种：组标题是程序图标（`ProgIcon` 新的 `icon` 参数：claude、codex、antigravity、grok、opencode、droid）+ 名字，右边是套餐（和行里的百分比对齐：`HEADER_TO_ROW_END`）。
+- 每个窗口一行三层：名字 + 百分比（等宽数字）；一根 6 pt 的条；一行小字（Resets in … / Runs out … / Used up …）。整行是一个读屏元素（`role="progressbar"`，标签里有时钟：`Weekly · Fable, 89% used, 57% of its time gone, Runs out before reset · resets in 3d`）。
+- **条只用中性色**（填充 `muted-foreground`，底 `track`）。条上那根竖线是时钟（窗口过了多少，`foreground` 色，上下各出头 3 pt，盖在填充上也看得见）：填充超过竖线就是比匀速用得快。**颜色只在小字前面的 6 pt 圆点上**：琥珀 = 会在重置前用完，红 = 用完；正常什么都不放。和 Sessions 的规则一样，不给条和字上色。
+- **手机按自己的钟重算**（`asOf`，2026-12-06 Gemini 4 Carbon 审查指出）：每台 Mac 上次的报告留在内存里，打开标签页先显示它；但显示前用 Mac 同一套规则（`current`、`present`）按手机现在的时间再算一遍：已经重置的窗口不显示，读数超过一天不显示数字，年龄跟着长，时钟和预测按现在算。没连上时手机的钟照样每分钟走，旧报告照样变老。之前直接画 Mac 当时算好的数，离开几个小时再回来，已经重置的 5 小时窗口还显示 85%、「just now」。
+- **有数字时也说连接和失败**（`usageBanner`，同一次审查）：数字上面一行灰字：Offline / Can't connect / `Couldn't refresh: <原因>`；卡片自己带「Updated 25m ago」。之前有数字时错误只进空状态，看不到。连接正在恢复（connecting）不写，马上就好或者会变成 Offline。
+- 卡片最后一行（`accountNote`）：要重新登录（琥珀点 + 正文色，这时没有数字）；没刷新成功的原因（灰，数字留着，超过 10 分钟带「Updated 25m ago」）；数旧了；窗口都没开始（Nothing used yet）；读数超过一天（No recent figures）。旧数里的窗口重置掉了时写「Updated 4h ago」，不写 Nothing used yet（那不是真的）。
+- 旧 Mac 没有这两个方法时，之后每分钟也不再问；上一轮（已断开、已换 Mac）晚到的失败不改这一轮的错误。
+- 空的时候：Offline / Can't connect / Connecting… / Update wayne-herdr-mods on this Mac / No coding plans signed in on this Mac；第一次等数时是系统转圈。
+- 什么时候问：标签页在显示、连着、App 在前台时，先 `usage.cached`（马上有数），再 `usage.read`，之后每分钟一次；换 Mac 重来；下拉立刻问。每台 Mac 上次的数留在内存里，回到这个标签页先显示旧数。缓存那次碰上连接正从中继切到直连（「Disconnected」）也照样接着问新数。
+
+**Claude 的 severity 不是「用完」**（修 bug）：Pulse 把 severity 不是 normal / warning 的都当用完。2026-12-06 实测 Fable 周限额 89.4% 时 `severity: "critical"`、`locked_reason: null`，手机上显示了「Used up」。现在只有 `locked_reason` 或到 100% 才算用完（`host/usage/claude.js`，`test/usage.test.mjs`「severity is how close the limit is」，旧代码上红）。
+
+动态效果：
+
+| 变化 | 做法 | 减弱动态效果 |
+|---|---|---|
+| 切到 Usage 标签、往下拉刷新 | 系统的 `UITabBar`、`UIRefreshControl` | 系统处理 |
+| 新数到了，条变长变短 | 填充是一整条按左边缩放（`scaleX`），`transform` 过渡，主题的 `motion.default` 弹簧（宽度不能过渡，transform 可以，原生跑） | 不动，直接到位 |
+| 百分比、小字、圆点跟着变 | 不动画：一分钟才变一次，数字滚动反而抢眼 | — |
+| 时钟竖线 | 不动画：一分钟挪不到 1% | — |
+| 第一次等数 | 库里的 `Spinner`（系统转圈） | 不画，转圈之外是空白 |
+| 大标题滑进导航栏 | 系统 `headerLargeTitle` | 系统处理 |
+| 按下 | 没有可按的东西（行只是读数） | — |
+
+测法（要先 `npm run relay:dev`、`node dev/fake-desktop.mjs`，把它打出的链接写进 `ios/probe/link.json`，链接用一次就失效）：`cd ios && nsh test probe/usage.test.tsx --target ios`。`nsh test` 按不到系统标签栏（headless 也不画它），所以这个测试打开 `ios/probe/UsageProbe.tsx`：同一个配对页，配完直接是导航页里的 Usage 标签（左上角一个透明的「Light」点一下切浅色，只在探针里）。fake-desktop 跑的是真的后台服务，所以数是这台 Mac 自己的。截图 `/tmp/shots-usage/`。2026-12-06 结果（iOS 27.2 模拟器 iPhone 18 Pro Max，nsh 0.6.1）：过；深浅色截图里四家都在、对齐、没开始的窗口不显示。纯逻辑：`node --test test/ios-usage.test.mjs`。
 
 ## 子 Agent 观测面板（已于 2026-11-24 移除）
 

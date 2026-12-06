@@ -22,12 +22,15 @@ import { createRelayLink } from './relay-link.js';
 import { createRtcLink } from './rtc-link.js';
 import { createState } from './state.js';
 import { createTerminals } from './terminals.js';
+import { usageStore } from './usage/store.js';
 import { checkKey, KEYCHAIN_KEYS, keyTail, recognize, sayAndRecognize, toWav } from './voice.js';
 
 export const DEFAULT_RELAY = 'https://herdr-relay.sir-housir.workers.dev';
 
-export async function startService({ relayUrl = process.env.WAYNE_HERDR_MODS_URL ?? DEFAULT_RELAY, dataDir, coreOptions = {}, log = console.error, notifyAfterSeconds = 20, voiceKeys = KEYCHAIN_KEYS } = {}) {
+export async function startService({ relayUrl = process.env.WAYNE_HERDR_MODS_URL ?? DEFAULT_RELAY, dataDir, coreOptions = {}, log = console.error, notifyAfterSeconds = 20, voiceKeys = KEYCHAIN_KEYS, usage: usageOverride } = {}) {
   const state = await createState(dataDir ? { dir: dataDir } : {});
+  // Coding-plan usage for the phone's Usage tab (tests pass their own, so they never ask a provider).
+  const usage = usageOverride ?? usageStore(state.dir);
   const desktopId = await desktopIdFor(state.signKeys.publicKey);
 
   const watchers = new Set(); // control connections waiting for a change
@@ -82,7 +85,7 @@ export async function startService({ relayUrl = process.env.WAYNE_HERDR_MODS_URL
   } catch (error) {
     log(`wayne-herdr-mods: [lan] 监听失败（已退回中继）：${error.message}`);
   }
-  phones = createPhones({ state, pairing, push, terminals, voice, files, metrics, link: () => links, rtc, lan, log, onChange: changed });
+  phones = createPhones({ state, pairing, push, terminals, voice, files, metrics, usage, link: () => links, rtc, lan, log, onChange: changed });
   link = createRelayLink({
     relayUrl, desktopId, signKeys: state.signKeys, log,
     onOpen: (cid) => phones.open(cid),

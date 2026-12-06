@@ -34,6 +34,7 @@
 - **状态变化原生通知 (`ios/host/Sources/App.swift`)**：基于 `UNUserNotificationCenter` 与后台任务保活，任何一台已配对 Mac 上的 Agent 进入 `blocked`（等你确认 / 提问）、`done`（完成任务）、`error`（出错）或退出时立即弹窗，点击通知自动切到对应 Mac 并打开该终端。
 - **手机与桌面自动接力布局 (`term.fit`)**：手机打开终端时自动按手机屏幕列数与行数重排画面；回到 Mac 敲任意键，终端立即恢复桌面尺寸，无需手动切换。
 - **Agent 专属快捷键与按住说话**：底部键盘栏按当前终端运行的程序（Claude Code、Codex、Antigravity）动态挂载快捷键（`^⏎`、`⌥M`、`⇧Tab` 等），配合 `LiveLine` 实时按键流与 `gemini-api`（`gemini-3.5-transcribe`）语音识别，像在 Mac 键盘前一样回答问题。
+- **各家编码套餐用量（Usage 标签）**：Claude Code、Codex、Antigravity、Grok 等的 5 小时 / 周限额，一条一根中性色的条，条上的竖线是窗口过了多少；会在重置前用完的只亮一个琥珀小点。数由 Mac 用自己的登录去问，手机只拿数字。
 - **零信任端到端加密 (`shared/e2e.js`)**：全程使用 `X25519` 密钥协商与 `XSalsa20-Poly1305`（NaCl box）认证加密，每条方向独立递增 64 位序号防重放；中继服务器只转发密文，拿不到任何明文或密钥。
 
 ---
@@ -71,7 +72,7 @@ wayne-herdr-mods voice key              # 可选：将 Gemini API Key 存入钥�
 | `host/` | Mac 后台常驻服务、WebRTC 直连（`rtc-link.js`）、终端同步（`phones.js`）与 CLI |
 | `ios/` | 基于 `nsh` + Swift 宿主的原生 iOS App（`App.tsx`、多 Mac 连接、原生录音/扫码/通知） |
 | `app/` | 手机浏览器端 PWA（与 `ios/` 共用终端渲染、按键流与加密协议） |
-| `shared/` | 双端共用的端到端加密（`e2e.js`）、惯性滑行曲线（`coast.js`）与分片（`pieces.js`） |
+| `shared/` | 双端共用的端到端加密（`e2e.js`）、惯性滑行曲线（`coast.js`）、分片（`pieces.js`）与用量的算法和说法（`usage-windows.js`、`usage-words.js`） |
 | `relay/` | Cloudflare Worker + Durable Object 密文中继 |
 
 ---

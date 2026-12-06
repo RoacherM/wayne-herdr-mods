@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { checkKey, forgetAccount, loadCache, machineIo, readKeychain, saveCache } from '../host/usage/io.js';
+import { usageStore } from '../host/usage/store.js';
 
 const fresh = () => mkdtemp(join(tmpdir(), 'usage-io-'));
 
@@ -106,4 +107,27 @@ test('forgetAccount drops one provider and leaves the rest; nothing cached is fi
 test('checkKey: trims; refuses short keys, spaces and control characters', () => {
   assert.equal(checkKey('  fk-12345678\n'), 'fk-12345678');
   for (const bad of ['', 'short', 'has space inside', 'tab\there123', null]) assert.throws(() => checkKey(bad));
+});
+
+test('usageStore: cached never asks; callers during a pass share it; the next pass asks again once due', async () => {
+  const dir = await fresh();
+  let now = 1_800_000_000_000, asked = 0, release;
+  const gate = new Promise((r) => { release = r; });
+  const io = { ...machineIo(dir), now: () => now };
+  const window = { id: 'w', kind: 'weekly', scope: null, used: 0.4, seconds: 604_800, reportsLength: true, resetsAt: now + 86_400_000, exhausted: false };
+  const slow = { id: 'codex', label: 'Codex', read: async () => { asked++; await gate; return { plan: 'Pro', credit: null, windows: [window] }; } };
+  const store = usageStore(dir, io, [slow]);
+  assert.deepEqual((await store.cached()).accounts, []);
+  const a = store.read(), b = store.read();
+  release();
+  const [ra, rb] = await Promise.all([a, b]);
+  assert.equal(asked, 1);
+  assert.equal(ra, rb);
+  assert.equal(ra.accounts[0].windows[0].percent, 40);
+  assert.equal((await store.cached()).accounts[0].plan, 'Pro');
+  await store.read();
+  assert.equal(asked, 1); // inside REFRESH_MS: the saved answer
+  now += 60_000;
+  await store.read();
+  assert.equal(asked, 2);
 });

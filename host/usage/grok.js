@@ -3,7 +3,7 @@
 // Checked 2026-12-06 against SuperGrok: a weekly period. Without `x-xai-token-auth: xai-grok-cli` the
 // proxy answers 401 (or the enterprise shape).
 import { failed, getJson, loginError, readJsonFile, toMs } from './answer.js';
-import { kindOf } from './windows.js';
+import { kindOf } from '../../shared/usage-windows.js';
 
 const BASE = 'https://cli-chat-proxy.grok.com/v1';
 const RENEW = 'Login expired. Run grok once to renew it';

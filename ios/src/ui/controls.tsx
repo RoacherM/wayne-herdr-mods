@@ -107,9 +107,10 @@ function fromMac(key: string): { src: string; tint: boolean } | null {
   return entry;
 }
 
-export function ProgIcon(props: { t?: Terminal | null; size?: number; tone?: "muted" | "term" }) {
+/** A program's icon: the one a terminal runs (`t`), or one named outright (`icon`, a key of PROG_ICONS). */
+export function ProgIcon(props: { t?: Terminal | null; icon?: string; size?: number; tone?: "muted" | "term" }) {
   const n = props.size ?? 16;
-  const key = resolveIconKey(props.t);
+  const key = props.icon ?? resolveIconKey(props.t);
   const fallback = props.t?.app || isAgent(key) ? PROG_ICONS.agent : PROG_ICONS.program;
   const entry = PROG_ICONS[key] ?? fromMac(key) ?? fallback ?? PROG_ICONS.shell;
   const tintClass = entry.tint ? (props.tone === "term" ? "tint-term-fg" : "tint-muted-foreground") : undefined;

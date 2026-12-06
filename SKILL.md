@@ -74,7 +74,7 @@ wayne-herdr-mods usage --cached   # 不联网，只读上次的（每家最多�
 
 自动认出已登录的 Claude Code（钥匙串）、Codex（`~/.codex/auth.json`）、Grok（`~/.grok/auth.json`）、Antigravity（`agy`）。Factory 和 OpenCode Go 要人给 API Key：让人自己运行 `wayne-herdr-mods usage key factory`（或 `opencode-go`）粘贴，不要替人经手 Key。显示「Login expired. Run claude once to renew it」这类时，照做一次就好（这个工具不刷新各家的登录）。
 
-在 Herdr.app 里看：`herdr-app do mod.open --name wayne-usage`。
+在 Herdr.app 里看：`herdr-app do mod.open --name wayne-usage`。手机 Herdr App 的 Usage 标签页显示同样的数（来自当前选中的那台 Mac，用它的登录）。
 
 ## 改 Herdr.app 的界面
 

@@ -90,7 +90,7 @@ function logStream(log, peer, ev, fields) {
   log(`wayne-herdr-mods: [phone:${devName}] ${ev} ${kv}`);
 }
 
-export function createPhones({ state, pairing, push, terminals, voice, files, metrics, link: getLink, rtc, lan, log = () => {}, onChange = () => {} }) {
+export function createPhones({ state, pairing, push, terminals, voice, files, metrics, usage, link: getLink, rtc, lan, log = () => {}, onChange = () => {} }) {
   const fileBrowser = files ?? (state?.dir ? createFiles({ dir: state.dir, terminals, log }) : null);
   const peers = new Map(); // cid → peer
   let nextStream = 1;
@@ -831,6 +831,10 @@ export function createPhones({ state, pairing, push, terminals, voice, files, me
     // The phone's experience records (metrics.js): times and kinds only.
     'metrics.put': (peer, p) => { if (!metrics) throw new Error('不记录'); return metrics.put(peer.device, p); },
     'client.log': (peer, p) => recordClientLog(peer, p),
+    // Coding-plan usage (DESIGN.md「手机上的用量（2026-12-06）」): read-only figures, never a login or a key.
+    // `cached` answers at once; `read` asks the providers that are due first (agy takes ~7 s).
+    'usage.cached': () => { if (!usage) throw new Error('用量不可用'); return usage.cached(); },
+    'usage.read': () => { if (!usage) throw new Error('用量不可用'); return usage.read(); },
     // Sandboxed workspace file browser & low-bandwidth media preview (files.js).
     'files.roots': () => { if (!fileBrowser) throw new Error('文件预览不可用'); return fileBrowser.roots(); },
     'files.list': (peer, p) => { if (!fileBrowser) throw new Error('文件预览不可用'); return fileBrowser.list(p); },

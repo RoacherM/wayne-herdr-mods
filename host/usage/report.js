@@ -11,7 +11,7 @@ import { codex } from './codex.js';
 import { factory } from './factory.js';
 import { grok } from './grok.js';
 import { openCodeGo } from './opencode-go.js';
-import { current, headline, present } from './windows.js';
+import { current, headline, present } from '../../shared/usage-windows.js';
 
 export const PROVIDERS = [claude, codex, antigravity, grok, openCodeGo, factory];
 export const REFRESH_MS = 60_000;
@@ -55,10 +55,17 @@ export function report(cache, now, providers = PROVIDERS) {
   return { generatedAt: now, accounts };
 }
 
+/**
+ * A window that has not started: nothing used and no clock running (Antigravity's untouched Claude and
+ * GPT buckets). It says only "all of it is there", which every reader already assumes. One the provider
+ * calls locked is kept: that is news.
+ */
+const unstarted = (w) => w.used === 0 && w.resetsAt == null && !w.exhausted;
+
 /** One provider's cache entry as reported now. A reading too old, or none, shows no figures and no age. */
 function account(p, entry, now) {
   const reading = entry.observedAt == null ? null : current(entry, now);
-  const windows = (reading?.windows ?? []).map((w) => present(w, now));
+  const windows = (reading?.windows ?? []).filter((w) => !unstarted(w)).map((w) => present(w, now));
   return {
     id: p.id,
     label: p.label,

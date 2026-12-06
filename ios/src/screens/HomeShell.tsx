@@ -1,7 +1,7 @@
-// The home screen (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」「原生 App 的样子（2026-11-27）」): the system
-// tab bar with two tabs under the system header's large title. Sessions: the Macs as a segmented control, and
+// The home screen (DESIGN.md「原生 App 首页（收件箱）（2026-11-27）」「原生 App 的样子（2026-11-27）」「手机上的用量（2026-12-06）」):
+// the system tab bar with three tabs under the system header's large title. Sessions: the Macs as a segmented control, and
 // under it the chosen Mac's terminals under its workspaces, in the Mac's order; ✎ on a workspace opens a new
-// terminal in it; pulling down reloads the list. Settings: SettingsTab.
+// terminal in it; pulling down reloads the list. Usage: UsageTab. Settings: SettingsTab.
 import { computed, effect, lifecycle, platform, safeArea, Scroll, signal, Text } from "nsh";
 import { NavPage } from "nsh/base";
 import { Haptics, isAvailable as mobileAvailable, TabBar } from "nsh/mobile";
@@ -12,6 +12,7 @@ import {
 import { emptyText, macIcon, needsCount, shortName, type InboxRow, workspaces } from "../inbox";
 import { EDGE, MacSwitch, SessionRow, TAB_BAR_ROOM, WorkspaceGroup } from "../ui/home";
 import { type AppearancePref, SettingsTab } from "./SettingsScreen";
+import { UsageTab } from "./UsageScreen";
 import { Laptop, Monitor, SquarePen } from "lucide";
 import { IconButton } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -20,15 +21,17 @@ import { colors, font } from "@/lib/ui/theme";
 const MAC_ICON = { laptop: Laptop, desktop: Monitor };
 const TABS = [
   { title: "Sessions", icon: platform.select({ ios: "bubble.left", android: "ic_sessions" }) },
+  { title: "Usage", icon: platform.select({ ios: "gauge.with.needle", android: "ic_usage" }) },
   { title: "Settings", icon: platform.select({ ios: "gearshape", android: "ic_settings" }) },
 ];
+const SETTINGS = 2;
 
 export function HomeShell(props: {
   onOpenTerm: (address: string, reason?: string) => void;
   appearance: () => AppearancePref;
   onChangeAppearance: (next: AppearancePref) => void;
 }) {
-  const tab = signal<0 | 1>(0); // TABS: Sessions, Settings
+  const tab = signal<0 | 1 | 2>(0); // TABS: Sessions, Usage, Settings
   const creating = signal<boolean>(false);
   const refreshing = signal<boolean>(false);
 
@@ -174,6 +177,10 @@ export function HomeShell(props: {
       </If>
 
       <If when={tab() === 1}>
+        <UsageTab />
+      </If>
+
+      <If when={tab() === SETTINGS}>
         <SettingsTab appearance={props.appearance} onChangeAppearance={props.onChangeAppearance} />
       </If>
 
@@ -181,8 +188,8 @@ export function HomeShell(props: {
         items={TABS}
         selectedIndex={tab()}
         onChange={({ index }) => {
-          if (index === 1) refreshNotifyStatus();
-          tab.set(index === 1 ? 1 : 0);
+          if (index === SETTINGS) refreshNotifyStatus();
+          tab.set(index === 1 || index === SETTINGS ? index : 0);
         }}
         class="absolute inset-x-0 bottom-0"
         testID="tabs"

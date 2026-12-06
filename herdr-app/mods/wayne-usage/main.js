@@ -6,7 +6,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { exec, home, theme, checking } from "herdr";
-import { ago, note, state, windowName } from "../../../host/usage/words.js";
+import { ago, note, state, windowName } from "../../../shared/usage-words.js";
 
 const BIN = () => `${home()}/.local/bin/wayne-herdr-mods`;
 const EVERY_MS = 60_000;

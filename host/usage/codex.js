@@ -2,7 +2,7 @@
 // Same route as Pulse's Providers/CodexUsageService.swift (Apache-2.0). DESIGN.md「用量（wayne-usage）」
 // Checked 2026-12-06 against a Pro 5x ("prolite") account: one weekly primary_window, no secondary.
 import { failed, getJson, readJsonFile, toMs } from './answer.js';
-import { kindOf } from './windows.js';
+import { kindOf } from '../../shared/usage-windows.js';
 
 const URL = 'https://chatgpt.com/backend-api/wham/usage';
 const PLANS = { free: 'Free', go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'Pro 5x', team: 'Team', business: 'Business', enterprise: 'Enterprise', edu: 'Edu' };

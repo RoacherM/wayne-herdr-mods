@@ -1,5 +1,6 @@
 // What a usage reading says: one limit window's figure, how far through its clock it is, and whether
-// it lasts until it resets. Pure functions over one reading. DESIGN.md「用量（wayne-usage）」
+// it lasts until it resets. Pure functions over one reading; the Mac works the figures out, the phone
+// only words them (shared/usage-words.js). DESIGN.md「用量（wayne-usage）」
 //
 // Ported from Pulse (https://github.com/qunqin24/Pulse, Apache-2.0, Copyright (c) 2026 qunqin24):
 // Usage/ProviderUsage.swift (figure, elapsedFraction, isSpent, headline) and Usage/BurnRate.swift.

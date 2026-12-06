@@ -28,8 +28,8 @@ import { renderReport } from './metrics-report.js';
 import { defaultDataDir } from './state.js';
 import { checkKey, deleteKey, KEYCHAIN, readKey, saveKey, sayAndRecognize } from './voice.js';
 import * as usageIo from './usage/io.js';
-import { refresh, report } from './usage/report.js';
-import { ago, note, state, windowName } from './usage/words.js';
+import { usageStore } from './usage/store.js';
+import { ago, note, state, windowName } from '../shared/usage-words.js';
 
 const NAME = 'wayne-herdr-mods';
 const LABEL = `com.roacherm.${NAME}`;
@@ -340,13 +340,8 @@ async function metrics() {
 /** Each provider's plan limits: refreshed (at most once a minute per provider), then printed. */
 async function usage() {
   if (args[0] === 'key') return usageKey();
-  const io = usageIo.machineIo(dataDir);
-  let cache = await usageIo.loadCache(dataDir);
-  if (!args.includes('--cached')) {
-    cache = await refresh(io, cache);
-    await usageIo.saveCache(dataDir, cache);
-  }
-  const r = report(cache, io.now());
+  const store = usageStore(dataDir);
+  const r = args.includes('--cached') ? await store.cached() : await store.read();
   if (args.includes('--json')) return console.log(JSON.stringify(r));
   if (!r.accounts.length) return console.log('没找到登录了的编码工具（Claude Code、Codex、agy、grok）。Factory / OpenCode Go 用 wayne-herdr-mods usage key <名字> 存 Key。');
   const mark = { spent: '✖', hot: '!', ok: ' ' };

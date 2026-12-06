@@ -10,7 +10,6 @@ const KEYCHAIN = 'Claude Code-credentials';
 /** A limit's window: session is the 5-hour one, weekly_all / weekly_scoped (group "weekly") the 7-day ones. */
 const limitWindow = (l) => (l.kind === 'session' ? ['fiveHour', 18_000]
   : l.group === 'weekly' || String(l.kind).startsWith('weekly') ? ['weekly', 604_800] : []);
-const CALM = new Set(['normal', 'ok', 'none', 'healthy', 'warning', 'warn']);
 const RENEW = 'Login expired. Run claude once to renew it';
 
 /**
@@ -47,7 +46,10 @@ function limitEntry(l) {
   return [{
     id: `claudeCode.${l.kind}.${scope ?? 'all'}`, kind, scope, used: percent / 100, seconds, reportsLength: true,
     resetsAt: toMs(l.resets_at),
-    exhausted: l.locked_reason != null || (l.severity != null && !CALM.has(String(l.severity).toLowerCase())),
+    // Only a lock says it is gone. `severity` (normal → warning → critical) is how close it is: live on
+    // 2026-12-06 a window read critical at 89.4% with no lock. Pulse reads any severity past warning as gone.
+    // At 100% it counts as gone anyway (isSpent).
+    exhausted: l.locked_reason != null,
   }];
 }
 

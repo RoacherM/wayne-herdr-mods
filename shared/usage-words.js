@@ -1,7 +1,8 @@
 // How a reported window reads: its name, its state, and the one line beside its figure. Shared by
-// `wayne-herdr-mods usage` and the wayne-usage mod (esbuild bundles this file into it), so both
-// say the same thing. No Node or Herdr APIs here. DESIGN.md「用量（wayne-usage）」
-import { approximate } from './windows.js';
+// `wayne-herdr-mods usage`, the wayne-usage mod (esbuild bundles this file into it) and the phone's
+// Usage tab, so all three say the same thing. No Node, Herdr or nsh APIs here.
+// DESIGN.md「用量（wayne-usage）」「手机上的用量（2026-12-06）」
+import { approximate } from './usage-windows.js';
 
 const NAMES = { fiveHour: '5-hour', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
 
