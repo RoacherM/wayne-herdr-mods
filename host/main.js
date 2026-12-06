@@ -9,6 +9,8 @@
  *   wayne-herdr-mods ctl <m> [json]  one control call, JSON out (what the dialog runs)
  *   wayne-herdr-mods devices     list paired devices;  devices rm <id>  removes one
  *   wayne-herdr-mods status      relay / herdr-core / phones at a glance
+ *   wayne-herdr-mods usage [--json] [--cached]  coding-plan limits per provider (the 用量 dialog)
+ *   wayne-herdr-mods usage key <factory|opencode-go> [rm]  an API key for a provider with no login file
  *   wayne-herdr-mods install     install the build, the LaunchAgent, herdr-app/ and the skill
  *   wayne-herdr-mods uninstall   take them away again (keeps keys and devices)
  *   wayne-herdr-mods --skill     print SKILL.md (for an agent)
@@ -25,6 +27,9 @@ import { createMetricsStore, summarize } from './metrics.js';
 import { renderReport } from './metrics-report.js';
 import { defaultDataDir } from './state.js';
 import { checkKey, deleteKey, KEYCHAIN, readKey, saveKey, sayAndRecognize } from './voice.js';
+import * as usageIo from './usage/io.js';
+import { refresh, report } from './usage/report.js';
+import { ago, note, state, windowName } from './usage/words.js';
 
 const NAME = 'wayne-herdr-mods';
 const LABEL = `com.roacherm.${NAME}`;
@@ -34,6 +39,8 @@ const HELP = `wayne-herdr-mods — 在 iPhone 上的 Herdr App 里操作 Herdr.a
   wayne-herdr-mods pair        打开 Herdr.app 的「手机」窗口，显示配对二维码
   wayne-herdr-mods devices     列出已配对设备；devices rm <id> 移除一台
   wayne-herdr-mods status      中继、herdr-core、手机连接状态
+  wayne-herdr-mods usage       各家编码套餐的用量（--json 给脚本；--cached 不联网，只读上次的）
+  wayne-herdr-mods usage key <factory|opencode-go>  存这家的 API Key（钥匙串）；末尾加 rm 删掉
   wayne-herdr-mods metrics     手机体验记录的报告页（--days N 看几天，默认 7；--json 只出数字；--no-open 不打开）
   wayne-herdr-mods install     安装：命令、开机自启、Herdr.app 的界面、agent skill（旧的 herdr-relay 配置一起搬过来）
   wayne-herdr-mods uninstall   全部移除（保留密钥和设备）
@@ -80,7 +87,7 @@ function installMod() {
 
 function uninstallMod() {
   const appDir = herdrHome();
-  rmSync(join(appDir, 'mods', MOD), { recursive: true, force: true });
+  for (const mod of [MOD, 'wayne-usage']) rmSync(join(appDir, 'mods', mod), { recursive: true, force: true });
   rmSync(join(appDir, 'data', MOD), { recursive: true, force: true });
 }
 
@@ -330,7 +337,57 @@ async function metrics() {
   if (!args.includes('--no-open')) execFileSync('open', [out]);
 }
 
-const commands = { serve, pair, ctl, devices, status, metrics, install, uninstall, voice: voiceCmd, '--skill': () => process.stdout.write(skillText()) };
+/** Each provider's plan limits: refreshed (at most once a minute per provider), then printed. */
+async function usage() {
+  if (args[0] === 'key') return usageKey();
+  const io = usageIo.machineIo(dataDir);
+  let cache = await usageIo.loadCache(dataDir);
+  if (!args.includes('--cached')) {
+    cache = await refresh(io, cache);
+    await usageIo.saveCache(dataDir, cache);
+  }
+  const r = report(cache, io.now());
+  if (args.includes('--json')) return console.log(JSON.stringify(r));
+  if (!r.accounts.length) return console.log('没找到登录了的编码工具（Claude Code、Codex、agy、grok）。Factory / OpenCode Go 用 wayne-herdr-mods usage key <名字> 存 Key。');
+  const mark = { spent: '✖', hot: '!', ok: ' ' };
+  const width = Math.max(...r.accounts.flatMap((a) => a.windows.map((w) => windowName(w).length)), 6);
+  for (const a of r.accounts) {
+    console.log(`\n${[a.label, a.plan, a.credit].filter(Boolean).join('  ')}${a.ageSeconds != null ? `   (${ago(a.ageSeconds)})` : ''}`);
+    if (a.error) console.log(`  ${a.error.message}`);
+    for (const w of a.windows) {
+      const bar = '█'.repeat(Math.round(w.percent / 5)).padEnd(20, '·');
+      console.log(`${mark[state(w)]} ${windowName(w).padEnd(width)} ${String(w.percent).padStart(3)}%  ${bar}  ${note(w, r.generatedAt)}`);
+    }
+  }
+}
+
+/** Store or remove a provider's API key. Either way its cached figures go: they belong to the old key. */
+async function usageKey() {
+  const [, name, rm, ...extra] = args;
+  const provider = usageIo.KEYS[name];
+  // The key itself never comes on argv (it would show in `ps`): only stdin or the hidden prompt.
+  if (!provider || (rm !== undefined && rm !== 'rm') || extra.length) {
+    throw new Error(`用法：wayne-herdr-mods usage key <${Object.keys(usageIo.KEYS).join('|')}> [rm]（Key 从提示或 stdin 输入，不要写在命令里）`);
+  }
+  if (rm === 'rm') {
+    const had = await usageIo.deleteKey(name);
+    await usageIo.forgetAccount(dataDir, provider);
+    console.log(had ? `已删掉 ${name} 的 Key。` : `${name} 本来就没有 Key。`);
+    return;
+  }
+  let key;
+  if (process.stdin.isTTY) {
+    process.stdout.write(`粘贴 ${name} 的 API Key（输入不显示），回车：`);
+    key = await readHidden();
+  } else {
+    key = await new Promise((r) => { let b = ''; process.stdin.on('data', (d) => (b += d)).on('end', () => r(b)); });
+  }
+  await usageIo.saveKey(name, usageIo.checkKey(key));
+  await usageIo.forgetAccount(dataDir, provider);
+  console.log(`已存进钥匙串（${usageIo.KEY_SERVICE}）。运行 wayne-herdr-mods usage 看一下。`);
+}
+
+const commands = { serve, pair, ctl, devices, status, metrics, usage, install, uninstall, voice: voiceCmd, '--skill': () => process.stdout.write(skillText()) };
 if (!commands[cmd]) {
   console.log(HELP);
   process.exit(cmd === 'help' || cmd === '--help' ? 0 : 1);

@@ -1,14 +1,15 @@
 ---
 name: wayne-herdr-mods
-description: "Wayne 的 Herdr 套件：用 iPhone 上的 Herdr App 操作这台 Mac 上 Herdr 的终端（配对手机、看谁在线、移除手机），以及 Herdr.app 里的「手机」配对弹窗与补充 agent 图标。用户提到手机连 Mac、配对手机、herdr-relay、wayne-herdr-mods 时使用。"
+description: "Wayne 的 Herdr 套件：用 iPhone 上的 Herdr App 操作这台 Mac 上 Herdr 的终端（配对手机、看谁在线、移除手机），以及 Herdr.app 里的「手机」配对弹窗、「Usage」各家编码套餐用量弹窗与补充 agent 图标。用户提到手机连 Mac、配对手机、herdr-relay、wayne-herdr-mods，或想看 Claude Code / Codex / Grok / Antigravity 等套餐还剩多少用量时使用。"
 ---
 
 # wayne-herdr-mods
 
-两部分：
+三部分：
 
 - **手机**：后台服务（launchd 常驻）把 Herdr 的终端通过中继端到端加密地给手机 App。手机打开终端时，终端换成手机的大小；回到 Mac 上打字，就换回 Mac 的大小。
-- **Herdr.app 里的精简 Mod**：仓库 `herdr-app/` 只保留 `mods/wayne-phones/`（「手机」弹窗，按 `⌘⇧P` 搜「手机」或跑 `wayne-herdr-mods pair` 打开）与 `programs.json` / `agent-icons/`，直接使用 Herdr.app 原生 `main` 布局（自带 Files 与 Changes/Diff）。
+- **用量**：`wayne-herdr-mods usage` 直接问各家（Claude Code、Codex、Antigravity、Grok、OpenCode Go、Factory）套餐的 5 小时 / 周 / 月限额，算出会不会在重置前用完。
+- **Herdr.app 里的精简 Mod**：仓库 `herdr-app/` 只保留 `mods/wayne-phones/`（「手机」弹窗，按 `⌘⇧P` 搜「手机」或跑 `wayne-herdr-mods pair` 打开）、`mods/wayne-usage/`（「Usage」弹窗，`⌘⇧P` 搜 usage）与 `programs.json` / `agent-icons/`，直接使用 Herdr.app 原生 `main` 布局（自带 Files 与 Changes/Diff）。
 
 命令是 `wayne-herdr-mods`。不存在就是没装，见「安装」。（旧名 herdr-relay，2026-11-04 改名，旧命令已删。）
 
@@ -63,9 +64,21 @@ wayne-herdr-mods metrics                   # 同样的内容，打开一个报�
 
 提问样本：终端每次问你（程序报告 `blocked`），Mac 把那一屏存到 `~/.config/wayne-herdr-mods/asks/`（只在本机，最多 200 份）。手机上答不了某个问题时，在仓库里跑 `node dev/asks.mjs --show`，看那个问题的屏幕长什么样。
 
+## 看各家套餐的用量
+
+```sh
+wayne-herdr-mods usage            # 每家每个限额窗口：百分比、条、什么时候重置；! 会在重置前用完，✖ 已用完
+wayne-herdr-mods usage --json     # 同样的内容给脚本：accounts[].windows[] 有 percent、resetsAt（毫秒）、elapsed、forecast{runsOut,inMs}
+wayne-herdr-mods usage --cached   # 不联网，只读上次的（每家最多一分钟问一次，平时直接跑上一条就行）
+```
+
+自动认出已登录的 Claude Code（钥匙串）、Codex（`~/.codex/auth.json`）、Grok（`~/.grok/auth.json`）、Antigravity（`agy`）。Factory 和 OpenCode Go 要人给 API Key：让人自己运行 `wayne-herdr-mods usage key factory`（或 `opencode-go`）粘贴，不要替人经手 Key。显示「Login expired. Run claude once to renew it」这类时，照做一次就好（这个工具不刷新各家的登录）。
+
+在 Herdr.app 里看：`herdr-app do mod.open --name wayne-usage`。
+
 ## 改 Herdr.app 的界面
 
-源文件在仓库的 `herdr-app/`（`mods/wayne-phones/`、`programs.json`、`agent-icons/`）。改仓库里的，不要只改 `~/.config/herdr-app/` 里的：下次安装会覆盖。
+源文件在仓库的 `herdr-app/`（`mods/wayne-phones/`、`mods/wayne-usage/`、`programs.json`、`agent-icons/`）。改仓库里的，不要只改 `~/.config/herdr-app/` 里的：下次安装会覆盖。
 
 ```sh
 npm run build && node dist/wayne-herdr-mods.mjs install   # 只写改了的文件并清理旧 mod，Herdr 自动重新加载

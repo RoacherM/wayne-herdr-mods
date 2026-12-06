@@ -128,6 +128,7 @@ Herdr.app 0.1.18 原生 `main` 布局已经自带 `files` 文件树与 `changes`
 | 文件 | 是什么 | 入口 / 作用 |
 |---|---|---|
 | `mods/wayne-phones/` | 「手机」配对与语音 Key 弹窗（`mod.json`、`main.js`） | 通过 `mod.json` 的 `palette` 注册进 Herdr 命令面板（`⌘⇧P` 搜「手机 / phone / pair / relay」），或终端执行 `wayne-herdr-mods pair` 直接打开 |
+| `mods/wayne-usage/` | 「用量」弹窗：各家编码套餐的限额（`mod.json`、`main.js`），见下面「用量（wayne-usage）」 | 命令面板 `⌘⇧P` 搜「usage / limits / quota」 |
 | `programs.json`、`agent-icons/` | 补充 Herdr 内置表里没有的 agent 图标（`droid`、`devin`、`dim`） | 通过 Herdr 官方扩展点 `programs.json` 合并写入，不修改任何内置 mod |
 
 ### agent 退出后的图标（2026-11-05）
@@ -140,7 +141,7 @@ Herdr.app 0.1.18 原生 `main` 布局已经自带 `files` 文件树与 `changes`
 
 - 改界面就改仓库里的文件，再运行 `npm run build && node dist/wayne-herdr-mods.mjs install`。构建时 `host/herdr-files.js`（`readHerdrFiles`）用 `esbuild.buildSync` 把每个 `mods/*/main.js` 打成自包含 ESM（保留 `gpui-kit`、`gpui-base`、`herdr` 与 Node 内置模块为 external），`install`（`syncHerdrDir`）写入 `~/.config/herdr-app/` 并自动递归清理废弃目录与文件（`STALE_HERDR_FILES`，含已退役的 `mods/wayne-board`、`mods/my-files`、`mods/my-pane`、`mods/my-tabs`、`data/my-files`、`layouts/main-preview.*`），内容没变的文件不写（写了 Herdr 会重新加载那个 mod）。
 - 不放进来的：Herdr 自带的布局和 mod（每次启动重写），Herdr 自己写的 `gpui-kit.d.ts`、`jsconfig.json`，个人设置 `settings.json`、`keys.json`。
-- `wayne-herdr-mods uninstall` 删除 `mods/wayne-phones` 与 `data/wayne-phones`，保留 Herdr 原生布局与 `programs.json`。
+- `wayne-herdr-mods uninstall` 删除 `mods/wayne-phones`、`data/wayne-phones` 与 `mods/wayne-usage`，保留 Herdr 原生布局与 `programs.json`。
 
 ### 图标跟着 Herdr.app（2026-11-06）
 
@@ -174,6 +175,58 @@ Herdr.app 0.1.18 原生 `main` 布局已经自带 `files` 文件树与 `changes`
 **手机拿图标**：先用打包进 App 的（`ios/build-term.mjs` 现在先读仓库里的 `programs.json`，再读 Herdr.app 里的；表里认得的 agent 只按 key 存一份）；没有时用 Mac 在 `terminals.list` 里发来的 SVG（`icons`，转成 `data:` URL，着色的先把墨色换成黑色），所以以后 Mac 上加了新 agent，手机不用重装也能显示。都没有时：agent 用通用 agent 图标，其它用通用程序图标。
 
 加新 agent：`shared/agents.js` 加一项；有图标的话 SVG 放进 `herdr-app/agent-icons/`、`programs.json` 加一项、`SOURCES.md` 记来源；`install` 后再跑 `node ios/build-term.mjs`。测法：`test/agents.test.mjs`（用这台 Mac 报的真实命令行，旧代码 epi 得到 `cli`）、`test/terminals.test.mjs`。
+
+## 用量（wayne-usage）（2026-12-06）
+
+用户：想在 Herdr 里看各家编码套餐（provider）的用量，参考 Pulse（`/Applications/Pulse.app` 1.16.2，开源 https://github.com/qunqin24/Pulse ，Apache-2.0），最好自己实现，「Pulse 的算法很酷」。
+
+**做法：自己去问各家，不依赖 Pulse。** 取数的路子和算法照 Pulse v1.19.0（commit `7e24822`，2026-12-04）移植，移植来的文件头写明出处和改动（Apache-2.0 的要求）。
+
+| 位置 | 是什么 |
+|---|---|
+| `host/usage/<provider>.js` | 每家一个：`{ id, label, read(io) }`。`read` 返回 `{ plan, credit, windows }`；没装或没登录返回 `null`（不显示这一家）；出错抛 `UsageError`（`host/usage/answer.js`） |
+| `host/usage/windows.js` | 纯算法（下面「算法」） |
+| `host/usage/report.js` | 一轮刷新（`refresh`）和输出（`report`），缓存规则 |
+| `host/usage/io.js` | 真实的机器：HTTP、文件、跑程序、钥匙串、缓存文件 `~/.config/wayne-herdr-mods/usage.json`（0600，整文件写完再 rename） |
+| `host/usage/words.js` | 一个窗口怎么读：名字、「Resets in 2h」「Runs out in about 45 min」。CLI 和 mod 共用（esbuild 把它打进 mod） |
+| `herdr-app/mods/wayne-usage/` | Herdr.app 的「Usage」弹窗，跑 `wayne-herdr-mods usage --json` |
+
+**命令**：`wayne-herdr-mods usage`（人看）、`--json`（mod 和脚本）、`--cached`（不联网，只读缓存）、`usage key <factory|opencode-go> [rm]`（存/删 API Key，钥匙串 `wayne-herdr-mods.usage`，账户名是 provider）。
+
+**各家怎么取（2026-12-06 这台 Mac 实测的标「已测」）**
+
+| provider | 凭证 | 请求 | 窗口 |
+|---|---|---|---|
+| Claude Code（已测，Max 5x） | 钥匙串 `Claude Code-credentials` 的 `claudeAiOauth`，没有再读 `~/.claude/.credentials.json`；`expiresAt` 过了算登录过期 | `GET api.anthropic.com/api/oauth/usage`，`anthropic-beta: oauth-2025-04-20`，`User-Agent: claude-cli (external, cli)` | `limits[]`：`session` → 5 小时，`weekly_all` / `weekly_scoped`（`group: weekly`）→ 7 天，`scope.model.display_name` 是范围（如 Fable）；用 `percent_precise`。`severity` 是 normal / warning 不算用完，有 `locked_reason` 或别的 severity 算。没有 `limits` 时读 `five_hour` / `seven_day`。套餐从凭证里的 `rateLimitTier`（`default_claude_max_5x` → Max 5x），不多发一个请求 |
+| Codex（已测，`prolite` = Pro 5x） | `~/.codex/auth.json` 的 `tokens.access_token`、`account_id`；只有 API Key 没有 ChatGPT 登录算没装 | `GET chatgpt.com/backend-api/wham/usage`，`ChatGPT-Account-Id` | `rate_limit.primary_window` / `secondary_window`（`used_percent`、`limit_window_seconds`、`reset_at` 秒），种类按长度定不按槽位（Pro 的 primary 是周窗口）；`additional_rate_limits[]` 按模型。整组用完（`limit_reached`、`allowed: false`、`rate_limit_reached_type`、`spend_control.reached`）只标最满的那个窗口 |
+| Grok（已测，SuperGrok） | `~/.grok/auth.json`，取没过期里过期最晚的 `key` | `GET cli-chat-proxy.grok.com/v1/billing?format=credits`，**必须带 `x-xai-token-auth: xai-grok-cli`**（不带是 401 `no auth context`，实测）；套餐另问 `/v1/settings` 的 `subscription_tier_display`（4 秒，可无） | `config.currentPeriod` 的起止和 `creditUsagePercent`；周期内没给百分比是 0（proto3 省掉了零） |
+| Antigravity（已测，agy 1.5.25） | agy 自己的登录 | 跑 `agy -p /usage --output-format json --log-file /dev/null`，约 7 秒，`num_turns: 0`（不调模型）；PATH 最前面放一个什么都不做的 `open`（`~/.config/wayne-herdr-mods/usage-bin/open`），没登录的 agy 不会从后台弹浏览器 | `command.data.groups[].buckets[]`：`remaining_fraction` → 用了 `1 − remaining`；组名去掉 Models 当范围。**没用过的桶 `reset_time` 是 1970-01-01**：当作「还没开始计时」（没有重置时间），不当作「早就重置了」，不然 Pulse 的「重置已过就丢掉」会把它丢了 |
+| OpenCode Go（未测：这台 Mac 没 Key） | `usage key opencode-go`，没有再读 `~/.local/share/opencode/auth.json` 的 `opencode-go.key` | `GET opencode.ai/zen/go/v1/usage`；403 `EntitlementError` = 这个 Key 没有 Go 套餐 | `usage.rolling`（5 小时）/ `weekly` / `monthly`；月份没有起点，长度只用来排序（`reportsLength: false`，不画时钟、不预测） |
+| Factory（未测：这台 Mac 没 Key） | `usage key factory`（`fk-…`） | `GET api.factory.ai/api/app/auth/me`（套餐）、`/api/billing/limits`，带 web-app 的 `x-factory-client`、`Origin`、`Referer` | 只读新计费（`usesTokenRateLimitsBilling`）：`standard` / `core` 池的 `fiveHour` / `weekly` / `monthly`；Core 池有用量或有时钟才显示；`windowEnd` 过了又没新的就不显示 |
+
+不做的：Claude 和 Codex 的 token 不刷新（刷新会换掉 Claude Code / Codex 手里那份，它们自己会刷新；过期了提示「Run claude once to renew it」）。不读 `~/.gemini` 的 OAuth token（Pulse 文档：用它违反 Antigravity 条款）。不读 Pulse 的 `keys.dat` 和缓存。Pulse 的本地日志账本（按 15 分钟、按模型算 token 和钱，价格来自 models.dev）、「别处用的」、套餐折合美元，这一版都没做。
+
+**算法**（`host/usage/windows.js`，都只看一次读数）
+
+- 百分比 `figure`：四舍五入，但用了一点不显示 0%，没用完不显示 100%（1…99）；NaN 当 0。
+- 时钟 `elapsedFraction = clamp(1 − (resetsAt − now) / 窗口长度)`：要有重置时间，并且长度是对方报的（`reportsLength`），否则不画。
+- 预测 `forecast`：窗口开了不到 3% 不说（一阵猛用除以很小的已过比例会算出离谱的速度：Pulse 实测 5 小时窗口算出 9574 分钟）。已开时长 `open = untilReset / (1 − elapsed) × elapsed`，速度 `used / open`，用完还要 `(1 − used) / 速度`；比重置早就是「会用完」（`runsOut`），并且 2 小时内才给时间（`inMs`）：更远的数不准也不用急。时间说成「about 45 min」「about 1.5 h」，15 分钟以下说 under 15 min（精度是假的，不给分钟）。Pulse 试过按最近几十次读数算速度：同一个 5 小时窗口里差 24 倍，比累计速度（13.4 倍）还抖，所以用累计。
+- 头条 `headline`：最满的窗口，一样满取先报的。
+- 用完 `isSpent`：对方说用完了，或者到 100%。
+- 缓存 `current`：重置时间过了的窗口丢掉（那是上一轮的数），读数超过 24 小时整个不要。
+
+**刷新和出错**（`host/usage/report.js`）：每家距上次问不到 60 秒就用缓存（多个窗口、多次调用都不会多问），除非上次读数里有窗口已经到了重置时间（那个数已经过期，马上再问）。各家并行。
+- 登录问题（没登录、过期、401/403）：不显示旧数字（看着像现在的，其实没法更新），显示该怎么做。
+- 其它失败（网络、429、5xx、解析不了、代码异常）：旧数字留着，旁边一行灰字写原因；60 秒内不重试。
+- 这一家没装（文件没有、`agy` 不存在、钥匙串里没有这一项）：这一家不出现。
+- **钥匙串只有 `security` 退出码 44（没有这一项）算「没装」**；锁着（36）、拒绝（51）、取消（128）、10 秒没回应都算失败，旧数字留着。之前任何非 0 都当「没装」，锁屏时 Claude Code 会整块消失、缓存也被覆盖（2026-12-06 Gemini 4 Carbon 审查指出）。`security -w` 遇到不全是可打印字符的内容会输出十六进制：只在 Claude 的 JSON 上解码，不碰 API Key（一个长得像十六进制的 Key 会被解坏）。
+- 存或删一家的 Key（`usage key`）时，删掉这一家的缓存：旧数字是旧 Key 的。
+- agy 只在说到登录的句子（not signed in、sign in first、unauthenticated…）时算登录问题；单个 auth 不算（断网时的 oauth2 主机名、证书 authority 都带它，会被误当成登出、清掉缓存）。
+- 数据目录可能由 agy 的 `open` 垫片先建出来：建目录一律 0700。
+
+**界面**（`herdr-app/mods/wayne-usage/`）：命令面板里的「Usage: Coding Plan Limits」，460 宽的弹窗，和「手机」一样不改布局。每家一块：名字、套餐、多久前读的；每个窗口两行：名字和一句话（Resets in … / Runs out in … / Used up），下面是条和百分比。**条上的竖线是时钟**（窗口过了多少）：填充超过竖线就是比匀速用得快。颜色：正常灰，会在重置前用完是黄（`ansi3`），用完是 `blocked` 色。打开时先显示缓存（`--cached`，不等网络），再刷新，之后开着每分钟一次；关掉就停。
+
+测试：`test/usage.test.mjs`（假 io，不联网、不碰钥匙串；样本是 2026-12-06 的真实回答删减而来）、`test/usage-io.test.mjs`（真实的临时目录、子进程和本机 HTTP 服务；HTTP 不跟随重定向，token 不会被带到别的主机）。实测：`wayne-herdr-mods usage` 在这台 Mac 上 Claude Code、Codex、Antigravity、Grok 都读到了，和 Pulse 同时刻的数一致（Claude 5 小时 53%、周 74%、Fable 88%；Codex 周 70%；Grok 周 20%）。
 
 ## 子 Agent 观测面板（已于 2026-11-24 移除）
 

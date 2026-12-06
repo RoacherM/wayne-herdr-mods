@@ -1,0 +1,13 @@
+{
+  "place": "none",
+  "title": "Usage",
+  "overlay": { "kind": "dialog", "width": 460, "height": 680 },
+  "palette": [
+    {
+      "title": "Usage: Coding Plan Limits",
+      "command": "mod.open",
+      "args": { "name": "wayne-usage" },
+      "words": "usage limits quota plan claude codex grok antigravity factory opencode"
+    }
+  ]
+}

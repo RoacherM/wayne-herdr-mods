@@ -66,7 +66,8 @@ wayne-herdr-mods voice key              # 可选：将 Gemini API Key 存入钥�
 
 | 目录 | 职责 |
 |---|---|
-| `herdr-app/` | `Herdr.app` 精简纯中继 Mod（`wayne-phones` 弹窗、`programs.json` 与 `agent-icons/`） |
+| `herdr-app/` | `Herdr.app` 精简 Mod（`wayne-phones` 配对弹窗、`wayne-usage` 各家套餐用量弹窗、`programs.json` 与 `agent-icons/`） |
+| `host/usage/` | 各家编码套餐用量（`wayne-herdr-mods usage`）：取数与 Pulse 移植来的预测算法 |
 | `host/` | Mac 后台常驻服务、WebRTC 直连（`rtc-link.js`）、终端同步（`phones.js`）与 CLI |
 | `ios/` | 基于 `nsh` + Swift 宿主的原生 iOS App（`App.tsx`、多 Mac 连接、原生录音/扫码/通知） |
 | `app/` | 手机浏览器端 PWA（与 `ios/` 共用终端渲染、按键流与加密协议） |
