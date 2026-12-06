@@ -26,6 +26,7 @@ import { readHerdrFiles, syncHerdrDir } from './herdr-files.js';
 import { createMetricsStore, summarize } from './metrics.js';
 import { renderReport } from './metrics-report.js';
 import { defaultDataDir } from './state.js';
+import { backgroundPath } from './background-path.js';
 import { checkKey, deleteKey, KEYCHAIN, readKey, saveKey, sayAndRecognize } from './voice.js';
 import * as usageIo from './usage/io.js';
 import { usageStore } from './usage/store.js';
@@ -172,12 +173,14 @@ async function install() {
   chmodSync(binPath, 0o755);
   const skill = installSkill();
   mkdirSync(dirname(plistPath), { recursive: true });
+  const bg = backgroundPath();
+  const plistPathValue = bg.path.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   writeFileSync(plistPath, `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>${LABEL}</string>
   <key>ProgramArguments</key><array><string>${process.execPath}</string><string>${target}</string><string>serve</string></array>
-  <key>EnvironmentVariables</key><dict><key>WAYNE_HERDR_MODS_URL</key><string>${process.env.WAYNE_HERDR_MODS_URL ?? DEFAULT_RELAY}</string></dict>
+  <key>EnvironmentVariables</key><dict><key>WAYNE_HERDR_MODS_URL</key><string>${process.env.WAYNE_HERDR_MODS_URL ?? DEFAULT_RELAY}</string><key>PATH</key><string>${plistPathValue}</string></dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>10</integer>
@@ -196,7 +199,7 @@ async function install() {
   rmSync(join(dataDir, 'board.json'), { force: true });
   const herdr = mod ? `\n  Herdr  ${mod}（已安装「手机」弹窗与 agent 图标；按 ⌘⇧P 搜「手机」或运行 wayne-herdr-mods pair 打开）` : '';
   const old = moved.length ? `\n\n从 herdr-relay 搬过来：\n${moved.map((m) => `  ${m}`).join('\n')}` : '';
-  console.log(`已安装：\n  程序   ${target}\n  命令   ${binPath}\n  自启动 ${plistPath}\n  日志   ${logPath}${herdr}\n  Skill  ${skill}${old}\n\n配对：运行 wayne-herdr-mods pair，或在 Herdr.app 按 ⌘⇧P 搜「手机」。`);
+  console.log(`已安装：\n  程序   ${target}\n  命令   ${binPath}\n  自启动 ${plistPath}\n  日志   ${logPath}${herdr}\n  Skill  ${skill}${old}\n\nPATH（写进自启动，宿主用它找 agy 这类工具）：${bg.fromShell ? '取自 ' + (process.env.SHELL || '/bin/zsh') + ' 的登录 shell' : '问不到 shell，用了标准目录'}\n\n配对：运行 wayne-herdr-mods pair，或在 Herdr.app 按 ⌘⇧P 搜「手机」。`);
 }
 
 // ------------------------------------------------------------------ the old name --

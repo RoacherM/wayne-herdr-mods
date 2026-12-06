@@ -13,7 +13,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, open as fsOpen, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { basename, extname, join, relative, resolve, sep } from 'node:path';
 
 export const MAX_SLICE_BYTES = 64 * 1024;
@@ -45,14 +44,9 @@ const MIME_BY_EXT = {
   rtf: 'application/rtf', html: 'text/html', htm: 'text/html',
 };
 
-const EXEC_ENV = {
-  ...process.env,
-  PATH: `${join(homedir(), '.local', 'bin')}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:${process.env.PATH ?? ''}`,
-};
-
 function runBin(bin, args, timeout = 30_000) {
   return new Promise((res, rej) => {
-    execFile(bin, args, { env: EXEC_ENV, timeout, maxBuffer: 8 << 20 }, (err, stdout, stderr) => {
+    execFile(bin, args, { timeout, maxBuffer: 8 << 20 }, (err, stdout, stderr) => {
       if (err) {
         const msg = String(stderr || err.message || bin).trim().split('\n').pop();
         rej(new Error(msg || `${bin} 执行失败`));

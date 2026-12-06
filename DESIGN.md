@@ -209,6 +209,10 @@ Herdr.app 0.1.18 原生 `main` 布局已经自带 `files` 文件树与 `changes`
 
 不做的：Claude 和 Codex 的 token 不刷新（刷新会换掉 Claude Code / Codex 手里那份，它们自己会刷新；过期了提示「Run claude once to renew it」）。不读 `~/.gemini` 的 OAuth token（Pulse 文档：用它违反 Antigravity 条款）。不读 Pulse 的 `keys.dat` 和缓存。Pulse 的本地日志账本（按 15 分钟、按模型算 token 和钱，价格来自 models.dev）、「别处用的」、套餐折合美元，这一版都没做。
 
+**宿主的 PATH（2026-12-06）**：launchd 给 agent 的是 `/usr/bin:/bin:/usr/sbin:/sbin`，而 `agy` 装在 `~/.local/bin`。`agy` 是唯一「跑外部程序」的一家（其余读固定绝对路径的凭证文件或钥匙串），所以只有它会被这条伤到：`ENOENT` 被当成「这台没装」，`read` 返回 `null`，整家（连上一次的好读数）从缓存里静默消失 —— 两台 Mac 都是，MacBook 上因为 Herdr.app 的弹窗（它的 PATH 含 `~/.local/bin`）每分钟刷新一次又被写回来，看着像「一会儿有一会儿没有」；Mac mini 只有宿主在刷，agy 从没出现过。
+
+解法在边界，不在每家 provider 里猜安装路径：`host/background-path.js` 拼一份 PATH（先取用户登录 shell 的 `$PATH`，问不到就退回 `~/.local/bin`、`/opt/homebrew/bin`、`/usr/local/bin`、`/usr/bin`、`/bin`），`install` 把它写进 LaunchAgent plist 的 `EnvironmentVariables`。宿主进程一启动 PATH 就对，`host/usage/io.js` 的 `io.path`（= `process.env.PATH`）自动正确，以后任何 `io.run('某工具')` 都不必知道自己装在哪；`host/files.js` 里原来那份重复的 PATH 覆盖已删掉。代价：PATH 是**安装时的快照**，改了 shell 配置要重跑 `install`。没有单测能证明「进程 PATH 对」（`composePath` 的拼接规则有单测），只能端到端验：重装后 `ps eww <宿主 pid>` 的 PATH 含 `~/.local/bin`。
+
 **算法**（`shared/usage-windows.js`，都只看一次读数）
 
 - 百分比 `figure`：四舍五入，但用了一点不显示 0%，没用完不显示 100%（1…99）；NaN 当 0。
